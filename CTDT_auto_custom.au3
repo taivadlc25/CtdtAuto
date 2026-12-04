@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.11.22.4)
-#pragma compile(ProductVersion, 2026.11.22.4)
+#pragma compile(FileVersion, 2026.12.04.1)
+#pragma compile(ProductVersion, 2026.12.04.1)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.11.22.4"
+Global Const $UPDATE_VERSION = "2026.12.04.1"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -18661,11 +18661,12 @@ UI_HEADER_LINK("Hướng dẫn", 475, 80, "OpenGoogleDriveLinkhd")
 UI_HEADER_LINK("Cập nhật", 560, 78, "UPDATE_OPEN")
 
 UI_TITLE("Chế độ chạy", 10, 44, 140, $UI_RAIL)
-$LAMMODE = GUICtrlCreateList("", 10, 68, 140, 140, BitOR(0x0001, 0x0100, $WS_HSCROLL, $WS_VSCROLL, $WS_BORDER))
+$LAMMODE = GUICtrlCreateList("", 10, 68, 140, 112, BitOR(0x0001, 0x0100, $WS_HSCROLL, $WS_VSCROLL, $WS_BORDER))
 GUICtrlSetFont($LAMMODE, 9.5, 400, 0, "Segoe UI")
 GUICtrlSetOnEvent($LAMMODE, "AM_MAINSELCLICK")
 $BAMEDIT = UI_BUTTON("Chỉnh chế độ", 10, 214, 140, 26, "AMED_OPEN")
 $BAMQUEUE = UI_BUTTON("Hàng đợi", 10, 244, 140, 26, "AMQ_OPEN")
+Global $BFMPICK = UI_BUTTON("Chọn map farm", 10, 184, 140, 26, "FM_PICK")      ; che do Farm 1 Map
 
 UI_BLOCK(160, 38, 1, 246, $UI_LINE)
 UI_BLOCK(404, 44, 1, 230, $UI_LINE)
@@ -18726,7 +18727,7 @@ $RRESTART = UI_CHECK("Tiếp tục trận", 418, 246, 150, "rRestartClick", True
 Global $uiLastSetting = UI_BLOCK(0, 276, $UI_MAIN_W, 1, $UI_LINE)
 
 ; The same six actions stay available when the console is docked in compact view.
-Global $BSTART = UI_BUTTON("Bắt đầu", 0, 0, 1, 1, "bStartClick", True)
+Global $BSTART = UI_BUTTON("Bắt đầu", 0, 0, 1, 1, "BSTARTCLICKUI", True)
 Global $BASSIGN = UI_BUTTON("Gán cửa sổ", 0, 0, 1, 1, "bAssignClick")
 Global $BRESIZE = UI_BUTTON("Chỉnh kích thước", 0, 0, 1, 1, "bResizeClick")
 Global $BCUSTOMBTN = UI_BUTTON("Click tùy chỉnh", 0, 0, 1, 1, "BCUSTOMCLICKOPEN")
@@ -18926,13 +18927,16 @@ Global $ICOLORTOL = 3          ; sai so mau cho CHECKCOLOR (+-3 moi kenh)
 Global $HGIFTMIS = 0 , $HGIFTPRE = 0   ; CLAIMGIFTS: lan nhan qua Missions / Presents gan nhat
 Global $HTABCHK = 0                     ; vong lap chinh: kiem tra tab app la (Chrome/Google Play) moi 5s
 Global $HEVNWAIT = 0                     ; Event: luc quet het danh sach khong con map NEW (cho 20 phut moi quet lai)
+; Farm 1 Map (che do 10): dau van tay map da chon (luc dong / luc mo), may da nap, so tran lan chay nay, dem lan khong tim thay
+Global $FMFPC = "" , $FMFPO = "" , $FMLOADED = "" , $IFMRUN = 0 , $IFMMISS = 0
+Global $HFMHOME = 0 , $HFMPLAY = 0 , $SFMSIG = "" , $HFMSTATIC = 0 , $IFMROUTE = 0
 Global $BINRESTART = False                ; GAMEERRRESTART dang cho game tai lai (chong goi long nhau)
 Global $HTABFIX = 0 , $ITABFIX = 0 , $HTABFIXLAST = 0        ; EXTRATAB_FIX: so lan dong rieng tab Chrome trong 3 phut + lan dong gan nhat
 ; tham so dong lenh /win=<ten cua so MEmu>, vd: CTDT_auto_custom.exe /win=(1)
 Global $SWANTWIN = ""
 For $iArg = 1 To $CmdLine[0]
 	If StringLeft ( $CmdLine[$iArg] , 5 ) = "/win=" Then $SWANTWIN = StringMid ( $CmdLine[$iArg] , 6 )
-	; /mode=N : chon san che do goc N (1 Cup, 2 Training, 3 World Challenge, 4 Events, 5 Story, 6 League, 7 Raid, 8 Rank, 9 Daily)
+	; /mode=N : chon san che do goc N (1 Cup, 2 Training, 3 World Challenge, 4 Events, 5 Story, 6 League, 7 Raid, 8 Rank, 9 Daily, 10 Farm 1 Map)
 	If StringLeft ( $CmdLine[$iArg] , 6 ) = "/mode=" Then
 		Local $iWantMode = AM_FINDBUILTIN ( Number ( StringMid ( $CmdLine[$iArg] , 7 ) ) )
 		If $iWantMode > 0 Then
@@ -18966,7 +18970,7 @@ Global $HZOOMGUI        = 0
 Global $IZOOMLBL        = 0
 Global $ECUSTOMLIST, $IP1, $IP2, $IP3, $IPCLICK, $IPDELAY, $IPNOTE
 ; --- Mode Editor globals (PHAI khai bao truoc vong lap chinh) ---
-Global $AMBASENAMES[10] = [ "Tự tạo" , "Cup Champion" , "Training / FPTransfer" , "World Challenge" , "Events" , "Story" , "League" , "Raid" , "Rank Match" , "Daily/Evolve" ]
+Global $AMBASENAMES[11] = [ "Tự tạo" , "Cup Champion" , "Training / FPTransfer" , "World Challenge" , "Events" , "Story" , "League" , "Raid" , "Rank Match" , "Daily/Evolve" , "Farm 1 Map" ]
 Global $AMRT[1][8]
 Global $AMRTCOUNT = 0
 Global $AMRTTIME = ""
@@ -19047,6 +19051,8 @@ While 1
 			AUTORANKMATCH ( )
 		Case 9
 			AUTOEVOL ( )
+		Case 10
+			AUTOFARMMAP ( )
 		EndSwitch
 		; cac option bo sung / che do tu tao (Mode Editor)
 		AM_RUNFORMODE ( $IMODE )
@@ -19153,6 +19159,11 @@ Func WINCHECKSIZE ( )
 		Return False
 	EndIf
 EndFunc
+; Nut Bat dau goi qua OnEvent: AutoIt KHONG khoi tao tham so mac dinh ($bSilent) khi goi qua OnEvent
+; -> "Variable used without being declared" (loi 04/12) -> nut goi ham khong tham so nay
+Func BSTARTCLICKUI ( )
+	BSTARTCLICK ( False )
+EndFunc
 Func BSTARTCLICK ( $bSilent = False )
 	$BINSTART = True
 	If Not UI_BINDING_VALID() Then GET_GAME_WINDOW(True)
@@ -19175,7 +19186,15 @@ Func BSTARTCLICK ( $bSilent = False )
 		$ILASTSEC = - 1
 	Else
 		AM_QUEUESTART ( )      ; chay lan luot: chon che do dau neu che do dang chon khong nam trong hang
+		; Farm 1 Map: bam Bat dau bang tay -> hien bang cai dat (so tran / so lan hoi / duong vao map); Huy = khong chay
+		If $IMODE = 10 And Not $bSilent Then
+			If Not FM_SETUP ( ) Then Return
+		EndIf
 		AUTOLOG ( "=== Bat dau chay (che do " & $IMODE & ") ===" )
+		$IFMRUN = 0
+		$IFMMISS = 0
+		$HFMHOME = 0
+		$IFMROUTE = 0
 		$BRUN = True
 		CUSTOM_RELOAD ( )
 		AdlibRegister ( "PROCESS_CUSTOM_CLICKS" , 250 )
@@ -19539,6 +19558,19 @@ Func RELOADMODE ( )
 		CHECKTREODO ( )
 		KHOIDONGDO ( )
 		SKIPTICKETO ( )
+		HIDDEN ( )
+		NEXTDREAM ( )
+		ADSO ( )
+	EndIf
+	If $IMODE = 10 Then      ; Farm 1 Map: chi da lai 1 map da chon -> khoa cac tuy chon khong dung toi
+		SELLD ( )
+		TRAININGCONFIG ( )
+		HOSTNHAND ( )
+		MUABALL ( )
+		EVENFARMD ( )
+		CHECKTREODO ( )
+		KHOIDONGDO ( )
+		SKIPTICKET ( )
 		HIDDEN ( )
 		NEXTDREAM ( )
 		ADSO ( )
@@ -22196,13 +22228,18 @@ Func EVN_ISRECOVER ( )
 EndFunc
 ; user chon: che do Event thieu bong -> Restore bang 1 Dreamball. Toi da 10 lan/ngay ([EventNew<may>] Restore).
 ; Tat: [Config] EventDreamball=0 trong custom_clicks.ini
-Func EVN_RESTORE ( )
-	If IniRead ( $SCUSTOMINI , "Config" , "EventDreamball" , "1" ) <> "1" Then Return False
-	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "EventNew" & $STEXT , $sToday = GAMEDAY ( )
+; 04/12: Farm 1 Map goi EVN_RESTORE(so lan toi da user nhap, "FarmMap<may>") -> dem rieng, khong theo EventDreamball
+Func EVN_RESTORE ( $iMax = 10 , $sSec = "" )
+	If $sSec = "" Then
+		If IniRead ( $SCUSTOMINI , "Config" , "EventDreamball" , "1" ) <> "1" Then Return False
+		$sSec = "EventNew" & $STEXT
+	EndIf
+	If $iMax <= 0 Then Return False
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sToday = GAMEDAY ( )
 	Local $a = StringSplit ( IniRead ( $sIni , $sSec , "Restore" , "" ) , "|" )
 	Local $n = 0
 	If $a [ 0 ] >= 2 And $a [ 1 ] = $sToday Then $n = Number ( $a [ 2 ] )
-	If $n >= 10 Then Return False
+	If $n >= $iMax Then Return False
 	IniWrite ( $sIni , $sSec , "Restore" , $sToday & "|" & ( $n + 1 ) )
 	SENDCLICK ( 400 + $APOS [ 0 ] , 382 + $APOS [ 1 ] , $APOS )      ; Restore
 	; bang "Energy Recovered" -> OK (400,300)
@@ -22211,8 +22248,8 @@ Func EVN_RESTORE ( )
 		Sleep ( 800 )
 		If EVN_ENERGYOK ( ) Then ExitLoop
 	WEnd
-	AUTOLOG ( "Event: thieu nang luong -> Restore bang 1 Dreamball (lan " & ( $n + 1 ) & " hom nay)" )
-	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Event: hồi bóng bằng Dreamball" , 0 , 0 )
+	AUTOLOG ( "Thieu nang luong -> Restore bang 1 Dreamball (lan " & ( $n + 1 ) & "/" & $iMax & " hom nay, " & $sSec & ")" )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Hồi bóng bằng Dreamball (" & ( $n + 1 ) & "/" & $iMax & " hôm nay)" , 0 , 0 )
 	Sleep ( 1500 )
 	Return True
 EndFunc
@@ -22372,6 +22409,598 @@ Func EVENTNEW ( )
 		Return False
 	EndIf
 	Return EVN_START ( $T , "chon hang chua clear T=" & $y )
+EndFunc
+; ===================== Farm 1 Map (che do 10, them 04/12): da lap lai DUNG 1 map user chon =====================
+; Man danh sach map (Main Story, Event Matches, Special Scenario...): nut Back/Home cam goc trai duoi, moi hang co
+; o xanh "Recommended Total Power" o x=412 (EVN_SCAN). Map nhan bang dau van tay EVN_FP (ten map + so luc chien).
+; Luu 2 ban: luc hang DONG va luc MO (mo ra hang nhay len tren cung, dau van tay hoi khac).
+; auto_done.ini [FarmMap<may>]: ClosedFp, OpenFp, Picked, Date, Count (so tran trong ngay game), Route/R<i> (duong vao map).
+; auto_done.ini [Config] FarmMapMax=N: da N tran moi lan Start roi dung (0 = khong gioi han) - nhap o bang FM_SETUP khi bam Bat dau.
+; Het nang luong: Restore bang Dreamball (EVN_RESTORE dem rieng [FarmMap<may>] Restore, toi da FarmRestoreMax lan/ngay,
+; mac dinh 1000 - nhap o bang FM_SETUP), khong Restore duoc nua -> dung auto.
+; Game vang (man hinh Android) -> GAMEERRRESTART mo lai game -> o man hinh chinh chay duong vao map da ghi -> da tiep.
+Func FM_SEC ( )
+	Return "FarmMap" & $STEXT
+EndFunc
+Func FM_LOAD ( )
+	If $FMLOADED = "|" & $STEXT Then Return
+	$FMLOADED = "|" & $STEXT
+	$FMFPC = IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "ClosedFp" , "" )
+	$FMFPO = IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "OpenFp" , "" )
+EndFunc
+Func FM_HAVE ( )
+	FM_LOAD ( )
+	Return $FMFPC <> "" Or $FMFPO <> ""
+EndFunc
+Func FM_FPOK ( $sFp )      ; du diem toi (chu) de nhan dang
+	Return StringLen ( StringReplace ( $sFp , "0" , "" ) ) >= 8
+EndFunc
+Func FM_SAME ( $sFp )
+	If Not FM_FPOK ( $sFp ) Then Return False
+	If $FMFPC <> "" And EVN_FPSAME ( $sFp , $FMFPC ) Then Return True
+	If $FMFPO <> "" And EVN_FPSAME ( $sFp , $FMFPO ) Then Return True
+	Return False
+EndFunc
+Func FM_MAX ( )
+	Return Number ( IniRead ( @ScriptDir & "\auto_done.ini" , "Config" , "FarmMapMax" , "0" ) )
+EndFunc
+; hang co o xanh o y = $T co phai map da chon? (dau van tay lech 1px la khong khop -> thu ca T-1, T+1)
+Func FM_ROWIS ( $T )
+	For $d = - 1 To 1
+		If FM_SAME ( EVN_FP ( $T + $d ) ) Then Return True
+	Next
+	Return False
+EndFunc
+; man danh sach map, khong co hang nao dang mo
+Func FM_ISLIST ( )
+	If Not ( CHECKCOLORT ( 30 , 413 , 0xC95F13 , 20 ) And CHECKCOLORT ( 130 , 413 , 0xE06B16 , 20 ) ) Then Return False
+	If SX_ISSTAGE ( ) Then Return False
+	Local $a = EVN_SCAN ( True )
+	Return $a [ 0 ] >= 1
+EndFunc
+; hang dang mo (co nut Play Match) nam tren cung: tra ve T (0 = khong thay)
+Func FM_OPENT ( )
+	Local $a = EVN_SCAN ( True )
+	If $a [ 0 ] < 1 Or Number ( $a [ 1 ] ) >= 135 Then Return 0
+	Return Number ( $a [ 1 ] )
+EndFunc
+; tim map da chon tren trang dang hien: tra ve T (0 = khong co)
+Func FM_FINDVISIBLE ( )
+	Local $a = EVN_SCAN ( True )
+	For $i = 1 To $a [ 0 ]
+		Local $t = Number ( $a [ $i ] )
+		If FM_ROWIS ( $t ) Then Return $t
+	Next
+	Return 0
+EndFunc
+Func FM_STATUSINFO ( )
+	If FM_HAVE ( ) Then
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: đã chọn map (" & IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "Picked" , "?" ) & ") - mở danh sách map rồi bấm Bắt đầu" , 0 , 0 )
+	Else
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: chưa chọn map -> mở danh sách map trong game, bấm ""Chọn map farm""" , 0 , 0 )
+	EndIf
+EndFunc
+; dung auto (giong che do Event het map): option "khi che do xong" -> dung -> chay lan luot sang che do ke
+Func FM_STOP ( $sStatus , $sLog )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: " & $sStatus , 0 , 0 )
+	AUTOLOG ( "Farm 1 Map: " & $sLog & " -> DUNG AUTO" )
+	AM_ONFINISH ( 10 )
+	$BRUN = False
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Sẵn sàng" , 1 , 0 )
+	UI_RUN_BUTTON ( False )
+	AM_QUEUENEXT ( )
+EndFunc
+; nut "Chon map farm": dang o man danh sach map -> user nhap CHUOT PHAI vao map can farm
+Func FM_PICK ( )
+	If $BRUN Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Hãy bấm Dừng auto trước khi chọn map." )
+		Return
+	EndIf
+	If Not UI_BINDING_VALID ( ) Then GET_GAME_WINDOW ( True )
+	If Not UI_BINDING_VALID ( ) Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Chưa gán cửa sổ giả lập. Hãy mở MEmu hoặc nhấn Gán cửa sổ." )
+		Return
+	EndIf
+	Local $aW = WinGetPos ( $HWND )
+	If IsArray ( $aW ) Then $APOS = $aW
+	; dang mo san 1 map (hien nut Play Match) -> dong lai de chon tren danh sach
+	If SX_ISSTAGE ( ) Then
+		SENDCLICK ( 520 + $APOS [ 0 ] , 100 + $APOS [ 1 ] , $APOS )
+		Sleep ( 1500 )
+	EndIf
+	If Not FM_ISLIST ( ) Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Chưa thấy màn danh sách map." & @CRLF & @CRLF & _
+				"Trong game hãy mở màn có danh sách map (Main Story, Event Matches, Special Scenario...): có nút Back/Home màu cam ở góc trái dưới và mỗi map có ô xanh ""Recommended Total Power""." & @CRLF & _
+				"Sau đó bấm lại ""Chọn map farm""." )
+		Return
+	EndIf
+	If MsgBox ( 1 + 64 + 262144 , "Farm 1 Map" , "Bấm OK rồi nhấp CHUỘT PHẢI vào map muốn farm trên màn hình game (vào tên map hoặc ô Recommended Total Power)." & @CRLF & @CRLF & _
+			"Map phải hiện đầy đủ (không bị nút Story History che). Nhấn Esc để hủy." & @CRLF & _
+			"Độ khó (Normal/Hard/Extreme...) giữ nguyên như đang chọn trong game." ) <> 1 Then Return
+	Local $sPick = CUSTOM_PICK ( False )
+	If $sPick = "" Then Return
+	Local $aP = StringSplit ( $sPick , "," )
+	If $aP [ 0 ] < 2 Then Return
+	Local $iY = Number ( $aP [ 2 ] ) , $T = 0
+	Local $aT = EVN_SCAN ( True )
+	For $i = 1 To $aT [ 0 ]
+		Local $t = Number ( $aT [ $i ] )
+		If $iY >= $t - 60 And $iY <= $t + 34 Then
+			$T = $t
+			ExitLoop
+		EndIf
+	Next
+	If $T = 0 Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Không nhận ra map ở vị trí vừa chọn (y=" & $iY & ")." & @CRLF & "Hãy kéo danh sách cho map hiện đầy đủ rồi chọn lại." )
+		Return
+	EndIf
+	Local $sFc = EVN_FP ( $T )
+	If Not FM_FPOK ( $sFc ) Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Không đọc được tên / lực chiến của map này. Hãy chọn lại." )
+		Return
+	EndIf
+	; bam vao map de mo -> lay dau van tay luc mo
+	SENDCLICK ( 520 + $APOS [ 0 ] , $T - 20 + $APOS [ 1 ] , $APOS )
+	Local $sFo = "" , $hT = TimerInit ( )
+	While TimerDiff ( $hT ) < 8000
+		Sleep ( 400 )
+		If SX_ISSTAGE ( ) Then
+			Sleep ( 1000 )
+			Local $To = FM_OPENT ( )
+			If $To > 0 Then $sFo = EVN_FP ( $To )
+			If Not FM_FPOK ( $sFo ) Then $sFo = ""
+			ExitLoop
+		EndIf
+	WEnd
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = FM_SEC ( )
+	IniWrite ( $sIni , $sSec , "ClosedFp" , $sFc )
+	IniWrite ( $sIni , $sSec , "OpenFp" , $sFo )
+	IniWrite ( $sIni , $sSec , "Picked" , _NOW ( ) )
+	$FMFPC = $sFc
+	$FMFPO = $sFo
+	$FMLOADED = "|" & $STEXT
+	$IFMMISS = 0
+	AUTOLOG ( "Farm 1 Map: da chon map T=" & $T & " (mo duoc: " & ( $sFo <> "" ) & ")" )
+	; dang chon san che do khac -> chuyen sang Farm 1 Map
+	Local $iFm = AM_FINDBUILTIN ( 10 )
+	If $iFm > 0 And $AMCURMODE <> $iFm Then AM_SWITCHMODE ( $iFm )
+	FM_STATUSINFO ( )
+	Local $sMsg = "Đã chọn map farm."
+	If $sFo = "" Then $sMsg &= @CRLF & "(Chưa mở được map để ghi nhận lúc mở - auto vẫn tìm theo danh sách.)"
+	MsgBox ( 64 + 262144 , "Farm 1 Map" , $sMsg & @CRLF & @CRLF & "Bấm Bắt đầu để auto đá lặp lại đúng map này." )
+EndFunc
+; dang mo 1 map (nut Play Match): dung map da chon -> Play Match, khac -> dong lai
+Func FM_ATSTAGE ( )
+	If $HFMPLAY <> 0 And TimerDiff ( $HFMPLAY ) < 8000 Then Return      ; vua bam Play Match, man dang chuyen
+	Sleep ( 800 )
+	If Not SX_ISSTAGE ( ) Then Return
+	Local $T = FM_OPENT ( )
+	If $T = 0 Or Not FM_ROWIS ( $T ) Then
+		Sleep ( 1200 )      ; man chua ve xong -> do lai 1 lan
+		If Not SX_ISSTAGE ( ) Then Return
+		$T = FM_OPENT ( )
+	EndIf
+	If $T > 0 And FM_ROWIS ( $T ) Then
+		$IFMMISS = 0
+		If FM_MAX ( ) > 0 And $IFMRUN >= FM_MAX ( ) Then
+			FM_STOP ( "đã đá đủ " & $IFMRUN & " trận -> dừng" , "da da du " & $IFMRUN & " tran (FarmMapMax)" )
+			Return
+		EndIf
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: Play Match (trận " & ( $IFMRUN + 1 ) & ")" , 0 , 0 )
+		SENDCLICK ( 642 + $APOS [ 0 ] , 378 + $APOS [ 1 ] , $APOS )      ; Play Match
+		$HFMPLAY = TimerInit ( )
+		Sleep ( 2000 )
+		Return
+	EndIf
+	AUTOLOG ( "Farm 1 Map: map dang mo khong phai map da chon -> dong lai" )
+	SENDCLICK ( 520 + $APOS [ 0 ] , 100 + $APOS [ 1 ] , $APOS )      ; dong hang
+	Sleep ( 1500 )
+EndFunc
+; o man danh sach (khong hang nao mo): tim map da chon (trang dang hien -> cuon len dau -> xuong tung trang) roi mo ra
+Func FM_FINDROW ( )
+	Sleep ( 1000 )      ; danh sach vua hien -> cho ve xong
+	If Not $BRUN Or Not FM_ISLIST ( ) Then Return
+	Local $T = FM_FINDVISIBLE ( )
+	If $T = 0 Then
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: tìm map đã chọn" , 0 , 0 )
+		; keo CHAM 600ms (keo nhanh danh sach khong cuon) len dau danh sach, xem sau moi lan keo
+		Local $sOld = "" , $sNow
+		For $k = 1 To 60
+			If Not $BRUN Or Not FM_ISLIST ( ) Then Return
+			MEMU_ADB ( "shell input swipe 450 150 450 380 600" )
+			Sleep ( 1200 )
+			$T = FM_FINDVISIBLE ( )
+			If $T > 0 Then ExitLoop
+			$sNow = EVN_SIG ( )
+			If $k >= 3 And $sNow = $sOld Then ExitLoop
+			$sOld = $sNow
+		Next
+	EndIf
+	If $T = 0 Then
+		; tu dau danh sach keo xuong tung trang (~2 hang / lan)
+		Local $sSig = "" , $sNew , $iSame = 0
+		For $p = 1 To 80
+			If Not $BRUN Or Not FM_ISLIST ( ) Then Return
+			$T = FM_FINDVISIBLE ( )
+			If $T > 0 Then ExitLoop
+			$sNew = EVN_SIG ( )
+			; 1 lan keo co the khong an -> 2 lan lien khong doi moi coi la cuoi danh sach
+			If $sNew = $sSig Then
+				$iSame += 1
+				If $iSame >= 2 Then ExitLoop
+			Else
+				$iSame = 0
+			EndIf
+			$sSig = $sNew
+			MEMU_ADB ( "shell input swipe 450 380 450 150 600" )
+			Sleep ( 1800 )
+		Next
+	EndIf
+	If $T = 0 Then
+		$IFMMISS += 1
+		AUTOLOG ( "Farm 1 Map: khong tim thay map da chon tren danh sach (lan " & $IFMMISS & ")" )
+		If $IFMMISS >= 2 Then FM_STOP ( "không tìm thấy map đã chọn -> dừng (hãy chọn lại map)" , "khong tim thay map da chon 2 lan" )
+		Return
+	EndIf
+	; danh sach vua cuon -> cho dung han roi lay lai vi tri
+	Sleep ( 800 )
+	Local $T2 = FM_FINDVISIBLE ( )
+	If $T2 > 0 Then $T = $T2
+	$IFMMISS = 0
+	SENDCLICK ( 520 + $APOS [ 0 ] , $T - 20 + $APOS [ 1 ] , $APOS )      ; mo map
+	Local $hT = TimerInit ( )
+	While TimerDiff ( $hT ) < 8000
+		If Not $BRUN Then Return
+		Sleep ( 400 )
+		If SX_ISSTAGE ( ) Then ExitLoop
+	WEnd
+EndFunc
+; ---- cai dat Farm 1 Map: bang hien ra khi chon Farm 1 Map va bam Bat dau (04/12) ----
+; auto_done.ini [Config] FarmMapMax = so tran / lan Start (0 = khong gioi han)
+;                        FarmRestoreMax = so lan hoi nang luong bang Dreamball toi da / ngay (mac dinh 1000, 0 = khong hoi)
+; dem so lan da hoi: [FarmMap<may>] Restore = "ngay game|so lan" (rieng, khong chung voi che do Events)
+Func FM_RESMAX ( )
+	Local $n = Number ( IniRead ( @ScriptDir & "\auto_done.ini" , "Config" , "FarmRestoreMax" , "1000" ) )
+	If $n < 0 Then $n = 0
+	Return $n
+EndFunc
+Func FM_RESCNT ( )      ; so lan da hoi hom nay (may dang gan)
+	Local $a = StringSplit ( IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "Restore" , "" ) , "|" )
+	If $a [ 0 ] >= 2 And $a [ 1 ] = GAMEDAY ( ) Then Return Number ( $a [ 2 ] )
+	Return 0
+EndFunc
+Func FM_ROUTEN ( )
+	Return Number ( IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "Route" , "0" ) )
+EndFunc
+Func FM_ROUTETXT ( )
+	Local $n = FM_ROUTEN ( )
+	If $n > 0 Then Return "Đường vào map: đã ghi " & $n & " bước (văng game sẽ tự vào lại)"
+	Return "Đường vào map: CHƯA ghi (văng game sẽ không tự vào lại được)"
+EndFunc
+Func FM_MAPTXT ( )
+	If FM_HAVE ( ) Then Return "Map farm: đã chọn (" & IniRead ( @ScriptDir & "\auto_done.ini" , FM_SEC ( ) , "Picked" , "?" ) & ")"
+	Return "Map farm: CHƯA chọn - bấm ""Chọn map"" (đang ở danh sách map trong game)"
+EndFunc
+; bang cai dat. True = bam "Bat dau", False = Huy
+Func FM_SETUP ( )
+	Local $iOldOpt = Opt ( "GUIOnEventMode" , 0 )
+	Local $hGUI = GUICreate ( "Farm 1 Map • CTDT Auto" , 470 , 300 , -1 , -1 , BitOR ( $WS_CAPTION , $WS_SYSMENU , $WS_POPUP ) , $WS_EX_TOPMOST , $MAINFORM )
+	GUISetFont ( 9 , 400 , 0 , "Segoe UI" )
+	GUISetBkColor ( $UI_BG )
+	UI_HEADER ( "Farm 1 Map" , "Đá lặp lại đúng 1 map đã chọn" , 470 )
+	; 04/12: hang "Ghi duong vao map" o TREN CUNG (user yeu cau), roi den Chon map
+	Local $lRoute = GUICtrlCreateLabel ( FM_ROUTETXT ( ) , 20 , 50 , 290 , 36 )
+	Local $bRoute = UI_BUTTON ( "Ghi đường vào map" , 316 , 52 , 136 , 28 , "" )
+	Local $lMap = GUICtrlCreateLabel ( FM_MAPTXT ( ) , 20 , 92 , 290 , 36 )
+	Local $bMap = UI_BUTTON ( "Chọn map" , 316 , 94 , 136 , 28 , "" )
+	UI_BLOCK ( 20 , 134 , 430 , 1 , $UI_LINE )
+	GUICtrlCreateLabel ( "Số trận cần đá (0 = không giới hạn):" , 20 , 148 , 260 , 20 )
+	Local $iMax = GUICtrlCreateInput ( FM_MAX ( ) , 290 , 145 , 80 , 24 , BitOR ( $ES_NUMBER , $ES_AUTOHSCROLL ) )
+	GUICtrlCreateLabel ( "Số lần hồi năng lượng tối đa / ngày:" , 20 , 182 , 260 , 20 )
+	Local $iRes = GUICtrlCreateInput ( FM_RESMAX ( ) , 290 , 179 , 80 , 24 , BitOR ( $ES_NUMBER , $ES_AUTOHSCROLL ) )
+	GUICtrlCreateLabel ( "đã hồi " & FM_RESCNT ( ) , 378 , 182 , 80 , 20 )
+	GUICtrlSetColor ( -1 , $UI_MUTED )
+	GUICtrlCreateLabel ( "Hồi bằng Dreamball khi hết năng lượng. Mặc định 1000 (gần như không giới hạn), 0 = không hồi - hết năng lượng thì dừng." , 20 , 208 , 430 , 34 )
+	GUICtrlSetColor ( -1 , $UI_MUTED )
+	UI_BLOCK ( 20 , 248 , 430 , 1 , $UI_LINE )
+	Local $bCancel = UI_BUTTON ( "Hủy" , 266 , 260 , 84 , 30 , "" )
+	Local $bOK = GUICtrlCreateButton ( "Bắt đầu" , 358 , 260 , 94 , 30 , $BS_DEFPUSHBUTTON )
+	GUICtrlSetFont ( $bOK , 9 , 600 , 0 , "Segoe UI" )
+	GUICtrlSetBkColor ( $bOK , $UI_TEAL )
+	GUICtrlSetColor ( $bOK , 0xFFFFFF )
+	GUISetState ( @SW_SHOW , $hGUI )
+	Local $bRet = False
+	While 1
+		Switch GUIGetMsg ( )
+			Case $GUI_EVENT_CLOSE , $bCancel
+				ExitLoop
+			Case $bOK
+				If Not FM_HAVE ( ) Then
+					MsgBox ( 48 + 262144 , "Farm 1 Map" , "Chưa chọn map farm. Mở danh sách map trong game rồi bấm ""Chọn map""." , 0 , $hGUI )
+					ContinueLoop
+				EndIf
+				Local $nMax = Number ( GUICtrlRead ( $iMax ) ) , $nRes = Number ( GUICtrlRead ( $iRes ) )
+				If $nMax < 0 Then $nMax = 0
+				If $nRes < 0 Then $nRes = 0
+				IniWrite ( @ScriptDir & "\auto_done.ini" , "Config" , "FarmMapMax" , $nMax )
+				IniWrite ( @ScriptDir & "\auto_done.ini" , "Config" , "FarmRestoreMax" , $nRes )
+				AUTOLOG ( "Farm 1 Map: cai dat so tran=" & $nMax & " so lan hoi/ngay=" & $nRes )
+				$bRet = True
+				ExitLoop
+			Case $bMap
+				GUISetState ( @SW_HIDE , $hGUI )
+				FM_PICK ( )
+				GUISetState ( @SW_SHOW , $hGUI )
+				GUICtrlSetData ( $lMap , FM_MAPTXT ( ) )
+			Case $bRoute
+				GUISetState ( @SW_HIDE , $hGUI )
+				FM_ROUTE_REC ( )
+				GUISetState ( @SW_SHOW , $hGUI )
+				GUICtrlSetData ( $lRoute , FM_ROUTETXT ( ) )
+		EndSwitch
+	WEnd
+	GUIDelete ( $hGUI )
+	Opt ( "GUIOnEventMode" , $iOldOpt )
+	Return $bRet
+EndFunc
+; ---- duong vao lai map (khi game vang / mo lai): ghi cac lan bam tu man hinh chinh toi danh sach map ----
+; auto_done.ini [FarmMap<may>] Route = so buoc, R<i> = "x,y|5 mau quanh diem bam luc ghi" (de cho dung man moi bam)
+Func FM_STEPSIG ( $x , $y )
+	Return MEMORYREADPIXEL ( $x , $y , $HWND ) & "," & MEMORYREADPIXEL ( $x - 8 , $y , $HWND ) & "," & MEMORYREADPIXEL ( $x + 8 , $y , $HWND ) & "," & MEMORYREADPIXEL ( $x , $y - 8 , $HWND ) & "," & MEMORYREADPIXEL ( $x , $y + 8 , $HWND )
+EndFunc
+Func FM_STEPOK ( $sSig , $x , $y )      ; >= 3/5 diem giong luc ghi (sai so 30)
+	Local $aOld = StringSplit ( $sSig , "," ) , $aNow = StringSplit ( FM_STEPSIG ( $x , $y ) , "," )
+	If $aOld [ 0 ] <> 5 Or $aNow [ 0 ] <> 5 Then Return False
+	Local $nOk = 0
+	For $i = 1 To 5
+		Local $c1 = Dec ( $aOld [ $i ] ) , $c2 = Dec ( $aNow [ $i ] )
+		If Abs ( BitAND ( BitShift ( $c1 , 16 ) , 255 ) - BitAND ( BitShift ( $c2 , 16 ) , 255 ) ) <= 30 And Abs ( BitAND ( BitShift ( $c1 , 8 ) , 255 ) - BitAND ( BitShift ( $c2 , 8 ) , 255 ) ) <= 30 And Abs ( BitAND ( $c1 , 255 ) - BitAND ( $c2 , 255 ) ) <= 30 Then $nOk += 1
+	Next
+	Return $nOk >= 3
+EndFunc
+; nut "Ghi duong vao map"
+Func FM_ROUTE_REC ( )
+	If $BRUN Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Hãy bấm Dừng auto trước khi ghi đường." )
+		Return
+	EndIf
+	If Not UI_BINDING_VALID ( ) Then GET_GAME_WINDOW ( True )
+	If Not UI_BINDING_VALID ( ) Then
+		MsgBox ( 48 + 262144 , "Farm 1 Map" , "Chưa gán cửa sổ giả lập. Hãy mở MEmu hoặc nhấn Gán cửa sổ." )
+		Return
+	EndIf
+	Local $aW = WinGetPos ( $HWND )
+	If IsArray ( $aW ) Then $APOS = $aW
+	If Not ISHOMESCREEN ( ) Then
+		If MsgBox ( 4 + 48 + 262144 , "Farm 1 Map" , "Game chưa ở màn hình chính." & @CRLF & _
+				"Khi game văng và mở lại, auto sẽ đứng ở màn hình chính rồi chạy đường này - nên ghi từ màn hình chính." & @CRLF & @CRLF & _
+				"Vẫn ghi từ màn hình hiện tại?" ) <> 6 Then Return
+	EndIf
+	If MsgBox ( 1 + 64 + 262144 , "Farm 1 Map - ghi đường vào map" , "Bấm OK, rồi lần lượt nhấp CHUỘT PHẢI vào từng nút trên game để đi tới danh sách map (vd: Story Mode -> Main Story -> thẻ map)." & @CRLF & _
+			"Mỗi lần chọn, auto bấm giúp vào game và ghi lại bước đó. Đợi màn hình chuyển xong rồi mới chọn bước tiếp." & @CRLF & @CRLF & _
+			"Tới màn danh sách map thì bấm nút ""Xong - lưu"" trên bảng nhỏ cạnh cửa sổ game." & @CRLF & _
+			"(Không ghi được thao tác kéo / vuốt - map nằm sâu trong danh sách thì auto tự cuộn tìm.)" ) <> 1 Then Return
+	; 04/12: KHONG dung phim Esc de ket thuc (MEmu nhan Esc = nut Back Android -> game thoat ra ngoai)
+	; -> bang nho luon noi tren cung: Xong - luu / Bo buoc cuoi / Huy
+	Local $iOldOpt = Opt ( "GUIOnEventMode" , 0 )
+	Local $iPW = 250 , $iPH = 128
+	Local $iPX = $APOS [ 0 ] + $APOS [ 2 ] + 6 , $iPY = $APOS [ 1 ]
+	If $iPX + $iPW > @DesktopWidth Then $iPX = $APOS [ 0 ] + $APOS [ 2 ] - $iPW - 10      ; khong du cho ben phai -> de len goc phai tren cua game
+	If $iPX < 0 Then $iPX = 0
+	Local $hP = GUICreate ( "Ghi đường vào map" , $iPW , $iPH , $iPX , $iPY , BitOR ( $WS_CAPTION , $WS_POPUP ) , $WS_EX_TOPMOST )
+	GUISetFont ( 9 , 400 , 0 , "Segoe UI" )
+	GUISetBkColor ( $UI_BG )
+	Local $lInfo = GUICtrlCreateLabel ( "Chưa ghi bước nào." & @CRLF & "Chuột phải vào nút trên game.", 10 , 6 , 230 , 36 )
+	Local $bDone = GUICtrlCreateButton ( "Xong - lưu" , 10 , 48 , 112 , 32 , $BS_DEFPUSHBUTTON )
+	GUICtrlSetFont ( $bDone , 9 , 600 , 0 , "Segoe UI" )
+	GUICtrlSetBkColor ( $bDone , $UI_TEAL )
+	GUICtrlSetColor ( $bDone , 0xFFFFFF )
+	Local $bUndo = GUICtrlCreateButton ( "Bỏ bước cuối" , 128 , 48 , 112 , 32 )
+	Local $bCancel = GUICtrlCreateButton ( "Hủy (không lưu)" , 10 , 86 , 230 , 30 )
+	GUISetState ( @SW_SHOWNOACTIVATE , $hP )
+	Local $aSteps [ 21 ] , $n = 0 , $bSave = False , $aC , $aW2 , $aPP , $x , $y
+	While _IsPressed ( "02" )
+		Sleep ( 20 )
+	WEnd
+	While 1
+		Switch GUIGetMsg ( )
+			Case $bDone
+				$bSave = True
+				ExitLoop
+			Case $bCancel , $GUI_EVENT_CLOSE
+				ExitLoop
+			Case $bUndo
+				If $n > 0 Then $n -= 1
+				GUICtrlSetData ( $lInfo , "Đã ghi " & $n & " bước (đã bỏ bước cuối khỏi danh sách -" & @CRLF & "game không tự lùi lại, hãy tự bấm Back nếu cần)." )
+		EndSwitch
+		If _IsPressed ( "02" ) Then
+			While _IsPressed ( "02" )
+				Sleep ( 20 )
+			WEnd
+			$aC = CUSTOM_GETCURSOR ( )
+			$aPP = WinGetPos ( $hP )
+			; chuot phai tren chinh bang nho -> bo qua
+			If IsArray ( $aPP ) And $aC [ 0 ] >= $aPP [ 0 ] And $aC [ 0 ] < $aPP [ 0 ] + $aPP [ 2 ] And $aC [ 1 ] >= $aPP [ 1 ] And $aC [ 1 ] < $aPP [ 1 ] + $aPP [ 3 ] Then ContinueLoop
+			$aW2 = WinGetPos ( $HWND )
+			If IsArray ( $aW2 ) Then $APOS = $aW2
+			$x = $aC [ 0 ] - $APOS [ 0 ]
+			$y = $aC [ 1 ] - $APOS [ 1 ]
+			If $x < 0 Or $y < 40 Or $x > 840 Or $y > 432 Then ContinueLoop      ; ngoai man hinh game
+			If $n >= 20 Then
+				GUICtrlSetData ( $lInfo , "Đã đủ 20 bước - bấm Xong - lưu." )
+				ContinueLoop
+			EndIf
+			$n += 1
+			$aSteps [ $n ] = $x & "," & $y & "|" & FM_STEPSIG ( $x , $y )      ; mau TRUOC khi bam
+			SENDCLICK ( $x + $APOS [ 0 ] , $y + $APOS [ 1 ] , $APOS )
+			GUICtrlSetData ( $lInfo , "Đã ghi bước " & $n & " (" & $x & "," & $y & ")." & @CRLF & "Chờ màn hình chuyển..." )
+			Sleep ( 1500 )
+			GUICtrlSetData ( $lInfo , "Đã ghi " & $n & " bước. Chuột phải bước tiếp," & @CRLF & "tới danh sách map thì bấm Xong - lưu." )
+		EndIf
+		Sleep ( 20 )
+	WEnd
+	GUIDelete ( $hP )
+	Opt ( "GUIOnEventMode" , $iOldOpt )
+	If Not $bSave Then Return
+	If $n = 0 Then Return
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = FM_SEC ( )
+	For $i = 1 To 20
+		IniDelete ( $sIni , $sSec , "R" & $i )
+	Next
+	For $i = 1 To $n
+		IniWrite ( $sIni , $sSec , "R" & $i , $aSteps [ $i ] )
+	Next
+	IniWrite ( $sIni , $sSec , "Route" , $n )
+	AUTOLOG ( "Farm 1 Map: da ghi duong vao map " & $n & " buoc" )
+	Local $sEnd = "Màn hiện tại đã là danh sách map."
+	If Not ( FM_ISLIST ( ) Or SX_ISSTAGE ( ) ) Then $sEnd = "Lưu ý: màn hiện tại CHƯA phải danh sách map - kiểm tra lại các bước."
+	MsgBox ( 64 + 262144 , "Farm 1 Map" , "Đã lưu đường vào map: " & $n & " bước." & @CRLF & $sEnd )
+EndFunc
+; chay duong da ghi (dang o man hinh chinh). True = da toi danh sach map
+Func FM_ROUTE_RUN ( )
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = FM_SEC ( )
+	Local $n = FM_ROUTEN ( )
+	If $n < 1 Then Return False
+	AUTOLOG ( "Farm 1 Map: o man hinh chinh -> chay duong vao map (" & $n & " buoc)" )
+	For $i = 1 To $n
+		Local $a = StringSplit ( IniRead ( $sIni , $sSec , "R" & $i , "" ) , "|" )
+		If $a [ 0 ] < 2 Then ContinueLoop
+		Local $aXY = StringSplit ( $a [ 1 ] , "," )
+		If $aXY [ 0 ] < 2 Then ContinueLoop
+		Local $x = Number ( $aXY [ 1 ] ) , $y = Number ( $aXY [ 2 ] )
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: vào lại map - bước " & $i & "/" & $n , 0 , 0 )
+		; cho man hinh giong luc ghi (toi da 30s) roi moi bam
+		Local $hT = TimerInit ( ) , $bOk = False
+		While TimerDiff ( $hT ) < 30000
+			If Not $BRUN Then Return False
+			If NETRETRY ( ) Then ContinueLoop
+			If $i > 1 And ( FM_ISLIST ( ) Or SX_ISSTAGE ( ) ) Then Return True      ; da toi som
+			If FM_STEPOK ( $a [ 2 ] , $x , $y ) Then
+				$bOk = True
+				ExitLoop
+			EndIf
+			DIALOGHANDLING ( )
+			Sleep ( 500 )
+		WEnd
+		If Not $bOk Then AUTOLOG ( "Farm 1 Map: buoc " & $i & " man hinh khac luc ghi (cho 30s) -> van bam" )
+		SENDCLICK ( $x + $APOS [ 0 ] , $y + $APOS [ 1 ] , $APOS )
+		Sleep ( 2500 )
+	Next
+	Local $hW = TimerInit ( )
+	While TimerDiff ( $hW ) < 20000
+		If Not $BRUN Then Return False
+		If FM_ISLIST ( ) Or SX_ISSTAGE ( ) Then Return True
+		Sleep ( 500 )
+	WEnd
+	Return False
+EndFunc
+; vong lap chinh che do 10
+Func AUTOFARMMAP ( )
+	If Not FM_HAVE ( ) Then
+		FM_STOP ( "chưa chọn map -> mở danh sách map trong game, bấm ""Chọn map farm""" , "chua chon map" )
+		Return
+	EndIf
+	DIALOGHANDLING ( )
+	If Not $BRUN Then Return
+	; game vang ra man hinh chinh Android -> mo lai game (cho toi man chinh), roi chay duong vao map da ghi
+	If ISANDROIDHOME ( ) Then
+		Sleep ( 3000 )
+		If ISANDROIDHOME ( ) Then
+			AUTOLOG ( "Farm 1 Map: game vang (man hinh Android) -> mo lai game, vao lai map" )
+			GAMEERRRESTART ( "Game văng (Farm 1 Map)" )
+			Return
+		EndIf
+	EndIf
+	; sau khi game mo lai: bang Daily Bonus -> Close
+	If DB_ISOPEN ( ) And CHECKCOLORT ( 400 , 411 , 0xDED3D6 , 25 ) Then
+		SENDCLICK ( 400 + $APOS [ 0 ] , 411 + $APOS [ 1 ] , $APOS )
+		Sleep ( 2000 )
+		Return
+	EndIf
+	; bang Recover Energy (Cancel / Restore / Watch an ad)
+	If EVN_ISRECOVER ( ) Then
+		If Not EVN_RESTORE ( FM_RESMAX ( ) , FM_SEC ( ) ) Then FM_STOP ( "hết năng lượng (đã hồi " & FM_RESCNT ( ) & "/" & FM_RESMAX ( ) & " hôm nay) -> dừng" , "het nang luong (da hoi " & FM_RESCNT ( ) & "/" & FM_RESMAX ( ) & ")" )
+		Return
+	EndIf
+	; hop chon Solo / Multi sau khi bam Play Match
+	If CHECKCOLORT ( 100 , 120 , 0xA2F800 , 25 ) And CHECKCOLORT ( 153 , 170 , 0xAA0112 , 20 ) Then
+		SENDCLICK ( 160 + $APOS [ 0 ] , 230 + $APOS [ 1 ] , $APOS )      ; Solo Play
+		Sleep ( 1500 )
+		Return
+	EndIf
+	If SX_ISFRIEND ( ) Then
+		SENDCLICK ( 330 + $APOS [ 0 ] , 150 + $APOS [ 1 ] , $APOS )      ; ban dau tien
+		Sleep ( 3000 )
+		Return
+	EndIf
+	If SX_ISTEAM ( ) Then
+		$IFMRUN += 1
+		$IFMROUTE = 0
+		Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = FM_SEC ( ) , $sToday = GAMEDAY ( )
+		If IniRead ( $sIni , $sSec , "Date" , "" ) <> $sToday Then
+			IniWrite ( $sIni , $sSec , "Date" , $sToday )
+			IniWrite ( $sIni , $sSec , "Count" , 0 )
+		EndIf
+		Local $nDay = Number ( IniRead ( $sIni , $sSec , "Count" , 0 ) ) + 1
+		IniWrite ( $sIni , $sSec , "Count" , $nDay )
+		AUTOLOG ( "Farm 1 Map: Kick-Off tran " & $IFMRUN & " (hom nay " & $nDay & ")" )
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Farm 1 Map: đang đá trận " & $IFMRUN & " (hôm nay " & $nDay & ")" , 0 , 0 )
+		SENDCLICK ( 645 + $APOS [ 0 ] , 340 + $APOS [ 1 ] , $APOS )      ; Kick-Off
+		Sleep ( 5000 )
+		Return
+	EndIf
+	If SX_ISCLEAR ( ) Then
+		SENDCLICK ( 445 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )      ; Go to Scenario List
+		Sleep ( 3000 )
+		Return
+	EndIf
+	If SX_ISSTAGE ( ) Then
+		$HFMHOME = 0
+		FM_ATSTAGE ( )
+		Return
+	EndIf
+	If FM_ISLIST ( ) Then
+		$HFMHOME = 0
+		FM_FINDROW ( )
+		Return
+	EndIf
+	; o man hinh chinh (game vua mo lai sau khi vang...) -> chay duong vao map da ghi; chua ghi duong -> dung
+	If ISHOMESCREEN ( ) Then
+		If FM_ROUTEN ( ) > 0 Then
+			Sleep ( 2000 )
+			If Not ISHOMESCREEN ( ) Then Return      ; vua bat popup
+			$IFMROUTE += 1
+			If $IFMROUTE > 3 Then
+				$IFMROUTE = 0
+				FM_STOP ( "chạy đường vào map 3 lần không tới -> dừng (hãy ghi lại đường)" , "chay duong vao map 3 lan khong toi danh sach" )
+				Return
+			EndIf
+			If Not FM_ROUTE_RUN ( ) And $BRUN Then
+				AUTOLOG ( "Farm 1 Map: chay duong vao map chua toi danh sach (lan " & $IFMROUTE & ") -> ve man hinh chinh thu lai" )
+				AM_GOHOME ( 60000 )
+			EndIf
+			Return
+		EndIf
+		If $HFMHOME = 0 Then $HFMHOME = TimerInit ( )
+		If TimerDiff ( $HFMHOME ) > 30000 Then
+			$HFMHOME = 0
+			FM_STOP ( "đang ở màn hình chính, chưa ghi đường vào map -> dừng" , "dang o man hinh chinh 30s (chua ghi duong vao map)" )
+		EndIf
+		Return
+	EndIf
+	$HFMHOME = 0
+	; trong tran / ket qua / popup: bo xu ly co san
+	GOTOHOME ( )
+	PREPAREMATCH ( )
+	; man "Tap Screen" (ket qua / phan thuong) dung yen > 8s -> cham cho trong ben phai
+	Local $s = MEMORYREADPIXEL ( 100 , 100 , $HWND ) & MEMORYREADPIXEL ( 400 , 200 , $HWND ) & MEMORYREADPIXEL ( 700 , 300 , $HWND ) & MEMORYREADPIXEL ( 250 , 380 , $HWND )
+	If $s <> $SFMSIG Then
+		$SFMSIG = $s
+		$HFMSTATIC = TimerInit ( )
+	ElseIf TimerDiff ( $HFMSTATIC ) > 8000 Then
+		SENDCLICK ( 760 + $APOS [ 0 ] , 250 + $APOS [ 1 ] , $APOS )
+		$HFMSTATIC = TimerInit ( )
+	EndIf
 EndFunc
 ; ===================== Rewarded Ads Transfer (Daily Bonus > keo xuong > Go to Transfers) =====================
 Func AT_ISBANNER ( )      ; man "Rewarded Ads Transfer" luc moi vao (nut Ad Transfer goc phai)
@@ -23576,11 +24205,11 @@ Func AM_ENSUREINI()
 		FileWrite($h, "; Che do auto - sua bang nut [Mode Editor], khong can sua tay" & @CRLF)
 		FileClose($h)
 	EndIf
-	; dam bao du 9 che do goc, theo thu tu cac nut radio cu
-	Local $aDef[9][2] = [[4, "Events"], [6, "League"], [5, "Story"], [7, "Raid"], [3, "World Challenge"], _
-		[9, "Daily/Evolve"], [1, "Cup Champion"], [8, "Rank Match"], [2, "Training / FPTransfer"]]
+	; dam bao du 10 che do goc, theo thu tu cac nut radio cu (+ Farm 1 Map them 04/12)
+	Local $aDef[10][2] = [[4, "Events"], [6, "League"], [5, "Story"], [7, "Raid"], [3, "World Challenge"], _
+		[9, "Daily/Evolve"], [1, "Cup Champion"], [8, "Rank Match"], [2, "Training / FPTransfer"], [10, "Farm 1 Map"]]
 	Local $bNew = False
-	For $i = 0 To 8
+	For $i = 0 To 9
 		If AM_FINDBUILTIN($aDef[$i][0]) = 0 Then
 			Local $id = AM_NEWID("M")
 			IniWriteSection($SAMINI, "M" & $id, "Name=" & $aDef[$i][1] & @LF & "Builtin=" & $aDef[$i][0] & @LF & _
@@ -23806,6 +24435,9 @@ Func AM_APPLYMODE($bUser)
 			RANKCLICK()
 		Case 9
 			EVOLVECLICK()
+		Case 10
+			RELOADMODE()
+			If $bUser Then FM_STATUSINFO()
 		Case Else
 			RELOADMODE()
 	EndSwitch

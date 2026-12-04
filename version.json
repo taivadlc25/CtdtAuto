@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.11.22.4",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.11.22.4/CtdtAuto.exe",
-    "changelog":  "Cap nhat Game Logo 3D moi va nhung Icon chuan Windows cho CtdtAuto",
+    "version":  "2026.12.04.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.04.1/CtdtAuto.exe",
+    "changelog":  "Them che do Farm 1 Map: farm lap lai dung 1 map da chon, nhap so tran va so lan hoi nang luong (mac dinh 1000), tu vao lai map khi vang game (ghi duong vao map)",
     "required":  false
 }
