@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.06.1)
-#pragma compile(ProductVersion, 2026.12.06.1)
+#pragma compile(FileVersion, 2026.12.06.2)
+#pragma compile(ProductVersion, 2026.12.06.2)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.06.1"
+Global Const $UPDATE_VERSION = "2026.12.06.2"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -19063,14 +19063,26 @@ While 1
 		AM_RUNFORMODE ( $IMODE )
 	EndIf
 WEnd
+Func TAB_MAXX ( $iCap = 640 )
+	Local $iMax = $iCap
+	Local $aSz = WinGetClientSize ( $HWND )
+	; Cum 6 nut goc phai thanh tieu de MEmu (User Center, Chuong, Menu, _, [], X) chiem ~205px cuoi cua so.
+	; Khi an thanh cong cu doc ben phai (rong ~802 thay vi 841), icon User Center dich sang trai ve x ~598 -> gioi han <= W - 217
+	If IsArray ( $aSz ) And $aSz [ 0 ] > 450 Then
+		Local $iSafe = $aSz [ 0 ] - 217
+		If $iSafe < $iMax Then $iMax = $iSafe
+	EndIf
+	If $iMax < 420 Then $iMax = 420
+	Return $iMax
+EndFunc
 Func FTIME3 ( )
 	AUTOLOG ( "Chong treo: man hinh dung yen qua lau -> dong tab app" )
-	Local $I , $J
+	Local $I , $J , $iMaxX = TAB_MAXX ( 600 )
 	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Đang đóng ứng dụng lỗi" , 1 , 0 )
 	Sleep ( 400 )
 	For $J = 1 To 5
 		If $BRUN = False Then ExitLoop
-		For $I = 600 To 400 Step - 1
+		For $I = $iMaxX To 400 Step - 1
 			If $BRUN = False Then ExitLoop
 			If CLICKPIXEL ( $I , 16 , 13421772 , $APOS ) Then ExitLoop 2
 		Next
@@ -19147,6 +19159,39 @@ Func BEXITCLICK ( )
 	RELEASE_WINDOW ( )
 	Exit
 EndFunc
+; Ty le thu phong man hinh Windows (Scale: 100, 125, 150...) tren man hinh chua cua so $hW
+Func WIN_GET_SCALE($hW = 0)
+	Local $iScale = 100, $hMonDC = 0
+	If $hW <> 0 And WinExists($hW) Then
+		Local $aMon = DllCall("user32.dll", "handle", "MonitorFromWindow", "hwnd", $hW, "dword", 2)
+		If Not @error And IsArray($aMon) And $aMon[0] <> 0 Then
+			Local $tMI = DllStructCreate("dword cbSize;long rcM[4];long rcW[4];dword dwFlags;wchar szDev[32]")
+			DllStructSetData($tMI, "cbSize", DllStructGetSize($tMI))
+			Local $aOk = DllCall("user32.dll", "bool", "GetMonitorInfoW", "handle", $aMon[0], "struct*", $tMI)
+			If Not @error And IsArray($aOk) And $aOk[0] Then
+				Local $sDev = DllStructGetData($tMI, "szDev")
+				If $sDev <> "" Then
+					Local $aCDC = DllCall("gdi32.dll", "handle", "CreateDCW", "ptr", 0, "wstr", $sDev, "ptr", 0, "ptr", 0)
+					If Not @error And IsArray($aCDC) Then $hMonDC = $aCDC[0]
+				EndIf
+			EndIf
+		EndIf
+	EndIf
+	If $hMonDC <> 0 Then
+		Local $aL = DllCall("gdi32.dll", "int", "GetDeviceCaps", "handle", $hMonDC, "int", 8)
+		Local $aP = DllCall("gdi32.dll", "int", "GetDeviceCaps", "handle", $hMonDC, "int", 118)
+		DllCall("gdi32.dll", "bool", "DeleteDC", "handle", $hMonDC)
+		If IsArray($aL) And IsArray($aP) And $aL[0] > 0 And $aP[0] > 0 Then Return Round(($aP[0] * 100) / $aL[0])
+	EndIf
+	Local $aDC = DllCall("user32.dll", "handle", "GetDC", "hwnd", 0)
+	If Not @error And IsArray($aDC) And $aDC[0] <> 0 Then
+		Local $aL2 = DllCall("gdi32.dll", "int", "GetDeviceCaps", "handle", $aDC[0], "int", 8)
+		Local $aP2 = DllCall("gdi32.dll", "int", "GetDeviceCaps", "handle", $aDC[0], "int", 118)
+		DllCall("user32.dll", "int", "ReleaseDC", "hwnd", 0, "handle", $aDC[0])
+		If IsArray($aL2) And IsArray($aP2) And $aL2[0] > 0 And $aP2[0] > 0 Then $iScale = Round(($aP2[0] * 100) / $aL2[0])
+	EndIf
+	Return $iScale
+EndFunc
 Func BRESIZECLICK()
 	If Not $HWND Or Not WinExists($HWND) Then
 		_GUICtrlStatusBar_SetText($SSTATUS, "Hãy gán cửa sổ giả lập trước khi chỉnh kích thước.", 0)
@@ -19154,15 +19199,28 @@ Func BRESIZECLICK()
 	EndIf
 	Local $pos = WinGetPos($HWND)
 	If Not IsArray($pos) Then Return
-	If WinMove($HWND, "", $pos[0], $pos[1], 841, 433) Then _GUICtrlStatusBar_SetText($SSTATUS, "Đã chỉnh kích thước · " & $STEXT, 0)
-EndFunc
-Func WINCHECKSIZE ( )
-	Dim $ASIZE = WinGetClientSize ( $HWND )
-	If $ASIZE [ 0 ] = 841 And $ASIZE [ 1 ] = 433 Then
-		Return True
+	WinMove($HWND, "", $pos[0], $pos[1], 841, 433)
+	Sleep(200)
+	If WINCHECKSIZE() Then
+		_GUICtrlStatusBar_SetText($SSTATUS, "Đã chuẩn kích thước · " & $STEXT, 0)
 	Else
-		Return False
+		Local $aSz = WinGetClientSize($HWND), $iSc = WIN_GET_SCALE($HWND)
+		Local $sCur = IsArray($aSz) ? ($aSz[0] & "x" & $aSz[1]) : "?"
+		If $iSc <> 100 Then
+			_GUICtrlStatusBar_SetText($SSTATUS, "Không chỉnh được (" & $sCur & ") do Scale Windows = " & $iSc & "% (cần 100%)", 0)
+		Else
+			_GUICtrlStatusBar_SetText($SSTATUS, "Chưa đúng kích thước (" & $sCur & ") · Hãy đặt MEmu 800x400 (133 DPI)", 0)
+		EndIf
 	EndIf
+EndFunc
+; Chap nhan ca 841x433 (hien thanh cong cu doc ben phai) va 800..804 x 433 (an thanh cong cu doc ben phai - khung game 800x400 van o 1,32)
+Func WINCHECKSIZE ( )
+	Local $ASIZE = WinGetClientSize ( $HWND )
+	If Not IsArray ( $ASIZE ) Then Return False
+	If $ASIZE [ 1 ] = 433 And ( $ASIZE [ 0 ] = 841 Or ( $ASIZE [ 0 ] >= 800 And $ASIZE [ 0 ] <= 804 ) ) Then
+		Return True
+	EndIf
+	Return False
 EndFunc
 ; Nut Bat dau goi qua OnEvent: AutoIt KHONG khoi tao tham so mac dinh ($bSilent) khi goi qua OnEvent
 ; -> "Variable used without being declared" (loi 04/12) -> nut goi ham khong tham so nay
@@ -19170,17 +19228,6 @@ Func BSTARTCLICKUI ( )
 	BSTARTCLICK ( False )
 EndFunc
 Func BSTARTCLICK ( $bSilent = False )
-	$BINSTART = True
-	If Not UI_BINDING_VALID() Then GET_GAME_WINDOW(True)
-	$BINSTART = False
-	If Not UI_BINDING_VALID() Then
-		If Not $bSilent Then MsgBox ( 48 , "Chưa tìm thấy giả lập" , "Hãy mở MEmu hoặc nhấn Gán cửa sổ để chọn giả lập." )
-		Return
-	EndIf
-	If Not WINCHECKSIZE ( ) Then
-		If Not $bSilent Then MsgBox ( 0 , "Kích thước cửa sổ" , "CTDT Auto sẽ chỉnh kích thước cửa sổ giả lập để chạy." )
-		WinMove ( $HWND , "" , $APOS [ 0 ] , $APOS [ 1 ] , 841 , 433 )
-	EndIf
 	If $BRUN Then
 		$BRUN = False
 		AdlibUnRegister ( "PROCESS_CUSTOM_CLICKS" )
@@ -19189,34 +19236,70 @@ Func BSTARTCLICK ( $bSilent = False )
 		UI_RUN_BUTTON(False)
 		$FREEZEGO = 0
 		$ILASTSEC = - 1
-	Else
-		AM_QUEUESTART ( )      ; chay lan luot: chon che do dau neu che do dang chon khong nam trong hang
-		; Farm 1 Map: bam Bat dau bang tay -> hien bang cai dat (so tran / so lan hoi / duong vao map); Huy = khong chay
-		If $IMODE = 10 And Not $bSilent Then
-			If Not FM_SETUP ( ) Then Return
-		EndIf
-		AUTOLOG ( "=== Bat dau chay (che do " & $IMODE & ") ===" )
-		$IFMRUN = 0
-		$IFMMISS = 0
-		$HFMHOME = 0
-		$IFMROUTE = 0
-		$IDPRUN = 0
-		$HDPPEND = 0
-		$BDPNO10 = False
-		$HDPHOME = 0
-		$BRUN = True
-		CUSTOM_RELOAD ( )
-		AdlibRegister ( "PROCESS_CUSTOM_CLICKS" , 250 )
-		SET_COLLAPSED ( True )
-		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Đang chạy" , 1 , 0 )
-		UI_RUN_BUTTON(True)
-		$CNTTRANSFER = 0
-		$CNTREFILL = 0
-		$CNTSTORY = 0
-		$CNTBALL = 0
-		$FREEZEGO = 0
-		$ILASTSEC = - 1
+		Return
 	EndIf
+	$BINSTART = True
+	If Not UI_BINDING_VALID() Then GET_GAME_WINDOW(True)
+	$BINSTART = False
+	If Not UI_BINDING_VALID() Then
+		If Not $bSilent Then MsgBox ( 48 , "Chưa tìm thấy giả lập" , "Hãy mở MEmu hoặc nhấn Gán cửa sổ để chọn giả lập." )
+		Return
+	EndIf
+	If Not WINCHECKSIZE ( ) Then
+		Local $aCurPos = WinGetPos ( $HWND )
+		If IsArray ( $aCurPos ) Then $APOS = $aCurPos
+		WinMove ( $HWND , "" , $APOS [ 0 ] , $APOS [ 1 ] , 841 , 433 )
+		Sleep ( 250 )
+		If Not WINCHECKSIZE ( ) Then
+			Local $aSz = WinGetClientSize ( $HWND ) , $iSc = WIN_GET_SCALE ( $HWND )
+			Local $sSz = IsArray ( $aSz ) ? ( $aSz [ 0 ] & " x " & $aSz [ 1 ] ) : "?"
+			If $bSilent Then
+				_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Chưa tự chạy: sai kích thước (" & $sSz & ", Scale " & $iSc & "%) -> mở Hướng dẫn" , 0 , 0 )
+				Return
+			EndIf
+			Local $sWhy = "Kích thước cửa sổ MEmu hiện tại là " & $sSz & " (chuẩn cần 841 x 433 hoặc 802 x 433), nên nếu chạy sẽ bấm lệch tọa độ." & @CRLF & @CRLF
+			If $iSc <> 100 Then
+				$sWhy &= "⚠ NGUYÊN NHÂN: Màn hình Windows đang để thu phóng (Scale) = " & $iSc & "%." & @CRLF & _
+						"👉 Cách khắc phục:" & @CRLF & _
+						"1. Nhấp chuột phải ra Desktop > Display settings > chỉnh Scale về 100%." & @CRLF & _
+						"2. Trong MEmu Settings > Display: đặt Customize 800 x 400 (DPI 133), Engine = DirectX." & @CRLF & _
+						"3. Tắt hẳn MEmu và Auto rồi mở lại."
+			Else
+				$sWhy &= "👉 Cách khắc phục:" & @CRLF & _
+						"1. Mở Settings của MEmu > Display: chọn Customize 800 x 400 (DPI 133), Engine = DirectX." & @CRLF & _
+						"2. Mở Multi-MEmu đổi tên máy ảo khác tên mặc định 'MEmu' (nếu cần), hoặc chạy CtdtAuto bằng quyền Run as administrator." & @CRLF & _
+						"3. Bấm nút [Hướng dẫn] > [Kiểm tra MEmu đang gán] để xem chi tiết mục nào chưa đạt."
+			EndIf
+			MsgBox ( 48 + 262144 , "Kích thước giả lập chưa đúng chuẩn" , $sWhy , 0 , $MAINFORM )
+			Return
+		EndIf
+	EndIf
+	AM_QUEUESTART ( )      ; chay lan luot: chon che do dau neu che do dang chon khong nam trong hang
+	; Farm 1 Map: bam Bat dau bang tay -> hien bang cai dat (so tran / so lan hoi / duong vao map); Huy = khong chay
+	If $IMODE = 10 And Not $bSilent Then
+		If Not FM_SETUP ( ) Then Return
+	EndIf
+	AUTOLOG ( "=== Bat dau chay (che do " & $IMODE & ") ===" )
+	$IFMRUN = 0
+	$IFMMISS = 0
+	$HFMHOME = 0
+	$IFMROUTE = 0
+	$IDPRUN = 0
+	$HDPPEND = 0
+	$BDPNO10 = False
+	$HDPHOME = 0
+	$BRUN = True
+	CUSTOM_RELOAD ( )
+	AdlibRegister ( "PROCESS_CUSTOM_CLICKS" , 250 )
+	SET_COLLAPSED ( True )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Đang chạy" , 1 , 0 )
+	UI_RUN_BUTTON(True)
+	$CNTTRANSFER = 0
+	$CNTREFILL = 0
+	$CNTSTORY = 0
+	$CNTBALL = 0
+	$FREEZEGO = 0
+	$ILASTSEC = - 1
 EndFunc
 Func MAINFORMCLOSE ( )
 	Exit
@@ -20230,11 +20313,14 @@ Func GUIDE_CHECK_MEMU()
 	EndIf
 	Local $aSz = WinGetClientSize($HWND)
 	Local $sWinSz = IsArray($aSz) ? ($aSz[0] & " x " & $aSz[1]) : "?"
-	Local $bWinOk = (IsArray($aSz) And $aSz[0] = 841 And $aSz[1] = 433)
-	Local $bAllOk = $bWinOk
+	Local $bWinOk = WINCHECKSIZE()
+	Local $iScale = WIN_GET_SCALE($HWND)
+	Local $bScaleOk = ($iScale = 100)
+	Local $bAllOk = ($bWinOk And $bScaleOk)
 
 	Local $sReport = "Giả lập đang gán: " & $STEXT & @CRLF & @CRLF
-	$sReport &= ($bWinOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Kích thước cửa sổ: " & $sWinSz & " (chuẩn: 841 x 433)" & @CRLF
+	$sReport &= ($bScaleOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Thu phóng màn hình Windows (Scale): " & $iScale & "% (chuẩn: 100%)" & @CRLF
+	$sReport &= ($bWinOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Kích thước cửa sổ: " & $sWinSz & " (chuẩn: 841 x 433 hoặc 802 x 433)" & @CRLF
 
 	If MEMU_ADB("shell echo") Then
 		Local $sW = GUIDE_MEMUCFG("resolution_width")
@@ -20568,9 +20654,10 @@ EndFunc
 ; Dau X tren thanh tab MEmu (y=16): tra ve so tab ung dung va vi tri X xa nhat ben phai.
 ; Chi co tab game: 1 X o x ~487-504. Quang cao mo them Chrome / Google Play -> X xuat hien o x >= 520 hoac >= 2 X.
 Func TABXCOUNT ( ByRef $iRight )
-	Local $n = 0 , $iLast = - 10
+	Local $n = 0 , $iLast = - 10 , $iMaxX = TAB_MAXX ( 630 )
 	$iRight = 0
-	For $x = 150 To 640
+	; Bat dau tu x = 255 (bo qua nut Home tren thanh tieu de MEmu 9.x) va dung truoc cum nut goc phai (User Center / Chuong / Menu)
+	For $x = 255 To $iMaxX
 		If CHECKCOLORT ( $x , 16 , 0xCCCCCC , 6 ) Then
 			If $x - $iLast > 6 Then $n += 1
 			$iLast = $x
@@ -20579,9 +20666,46 @@ Func TABXCOUNT ( ByRef $iRight )
 	Next
 	Return $n
 EndFunc
+; Kiem tra goi ung dung dang hien tren Android qua ADB:
+;   "game"  = Captain Tsubasa (com.klab.captain283...)
+;   "home"  = Man hinh chinh Android (launcher)
+;   "other" = App khac de len (Chrome, Google Play, trinh duyet...)
+;   ""      = Khong doc duoc ADB / dang chuyen man
+Func ADB_FGSTATE ( ByRef $bHasAdb )
+	$bHasAdb = False
+	Local $sOut = MEMU_ADBOUT ( "shell dumpsys window windows" )
+	If $sOut = "" Then Return ""
+	$bHasAdb = True
+	Local $aL = StringSplit ( StringStripCR ( $sOut ) , @LF )
+	Local $sFocus = ""
+	For $i = 1 To $aL [ 0 ]
+		If StringInStr ( $aL [ $i ] , "mCurrentFocus=" ) Or StringInStr ( $aL [ $i ] , "mFocusedApp=" ) Then
+			$sFocus &= $aL [ $i ] & @LF
+		EndIf
+	Next
+	If $sFocus = "" Then Return ""
+	If StringInStr ( $sFocus , "com.klab.captain283" ) Then Return "game"
+	If StringInStr ( $sFocus , "launcher" ) Then Return "home"
+	If StringInStr ( $sFocus , "Window{" ) Or StringInStr ( $sFocus , "ActivityRecord{" ) Then Return "other"
+	Return ""
+EndFunc
 Func EXTRATABS ( )
+	; Neu giao dien game dang hien ro tren man hinh thi chac chan KHONG bi Chrome che -> khong can quet/bam
+	If HOMEBTN ( ) Or ISHOMESCREEN ( ) Or DB_ISOPEN ( ) Or SX_ISSTAGE ( ) Or SX_ISFRIEND ( ) Or SX_ISTEAM ( ) Or SX_ISCLEAR ( ) Then Return False
 	Local $iR , $n = TABXCOUNT ( $iR )
-	Return $n >= 2 Or $iR >= 520
+	If Not ( $n >= 2 Or $iR >= 520 ) Then Return False
+	; Xac minh qua ADB: neu app dang hien van la Captain Tsubasa hoac Launcher Android thi KHONG phai Chrome
+	; (tranh tuyet doi viec nhan nham icon User Center tren thanh tieu de MEmu roi bam mo tab User Center)
+	Local $bAdb = False , $sFg = ADB_FGSTATE ( $bAdb )
+	If $bAdb Then Return ( $sFg = "other" )
+	Return True
+EndFunc
+; Bam nut Home cua MEmu (ho tro ca khi thanh cong cu ben phai bi an -> gui them phim Home qua ADB)
+Func MEMU_PRESSHOME ( )
+	Local $aSz = WinGetClientSize ( $HWND )
+	If Not ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" ) Or ( IsArray ( $aSz ) And $aSz [ 0 ] < 830 ) Then
+		MEMU_ADB ( "shell input keyevent 3" )
+	EndIf
 EndFunc
 ; Tat het: dong moi tab ung dung tren thanh tab MEmu (FTIME3 = bam X tab + xac nhan), roi bam icon game
 ; 18/11 user chon: quang cao tu mo Chrome (tab thu 2) -> CHI dong tab Chrome, quay lai tab game (giu man nhan thuong
@@ -20679,7 +20803,7 @@ Func EXTRATAB_FIX ( )
 	Sleep ( 3000 )
 	; 18/11: tab game van dang o man cuoi cua quang cao -> thoat quang cao Y NHU CU (user quy dinh):
 	; nut Home MEmu -> bam icon game (KHONG bam X quang cao)
-	ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" )
+	MEMU_PRESSHOME ( )
 	Sleep ( 5000 )
 	SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
 	Sleep ( 5000 )
@@ -21318,7 +21442,7 @@ Func VIEWAD ( )
 	If $DAXEMADS Then
 		$DTIME = TimerDiff ( $DTIMER )
 		If Int ( $DTIME ) >= 60000 Then
-			ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" )
+			MEMU_PRESSHOME ( )
 			$DTIMER = TimerInit ( )
 			$DAXEMADS = False
 		EndIf
@@ -21954,7 +22078,7 @@ Func DB_WATCHAD ( $y , $sName )
 		If Not $BRUN Then Return
 		Sleep ( 500 )
 	WEnd
-	ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" )
+	MEMU_PRESSHOME ( )
 	Sleep ( 5000 )
 	SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
 	Sleep ( 5000 )
@@ -22078,7 +22202,7 @@ Func DAILYBONUSADS ( )
 			Sleep ( 500 )
 		WEnd
 		; dong quang cao: Home MEmu -> mo lai game
-		ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" )
+		MEMU_PRESSHOME ( )
 		Sleep ( 5000 )
 		SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
 		Sleep ( 5000 )
@@ -22134,7 +22258,7 @@ Func AD_STOPCOMMON ( )
 		If Not $BRUN Then Return False
 		Sleep ( 500 )
 	WEnd
-	ControlClick ( $HWND , "" , "[CLASS:Qt5152QWindowIcon; INSTANCE:8]" )
+	MEMU_PRESSHOME ( )
 	Sleep ( 5000 )
 	SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
 	Sleep ( 5000 )
@@ -23209,9 +23333,12 @@ Func AUTOFARMMAP ( )
 	If ISANDROIDHOME ( ) Then
 		Sleep ( 3000 )
 		If ISANDROIDHOME ( ) Then
-			AUTOLOG ( "Farm 1 Map: game vang (man hinh Android) -> mo lai game, vao lai map" )
-			GAMEERRRESTART ( "Game văng (Farm 1 Map)" )
-			Return
+			Local $bFgAdb = False , $sFgNow = ADB_FGSTATE ( $bFgAdb )
+			If $sFgNow <> "game" Then
+				AUTOLOG ( "Farm 1 Map: game vang (man hinh Android) -> mo lai game, vao lai map" )
+				GAMEERRRESTART ( "Game văng (Farm 1 Map)" )
+				Return
+			EndIf
 		EndIf
 	EndIf
 	; sau khi game mo lai: bang Daily Bonus -> Close

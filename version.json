@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.06.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.06.1/CtdtAuto.exe",
-    "changelog":  "Thêm chế độ quay vé Dream Pot tự động tới khi hết vé; bổ sung cửa sổ Hướng dẫn sử dụng chi tiết ngay trong ứng dụng (cài đặt MEmu, màn hình Windows, cách dùng Auto và kiểm tra nhanh cấu hình MEmu).",
+    "version":  "2026.12.06.2",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.06.2/CtdtAuto.exe",
+    "changelog":  "Khắc phục triệt để lỗi bấm nhầm vào tab User Center của MEmu khi ẩn thanh công cụ phải (802x433) và chống nhận nhầm văng game; bổ sung kiểm tra tỷ lệ thu phóng màn hình Windows (Scale) khi kích thước cửa sổ chưa đạt chuẩn.",
     "required":  false
 }
