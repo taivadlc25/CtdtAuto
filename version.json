@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.04.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.04.1/CtdtAuto.exe",
-    "changelog":  "Them che do Farm 1 Map: farm lap lai dung 1 map da chon, nhap so tran va so lan hoi nang luong (mac dinh 1000), tu vao lai map khi vang game (ghi duong vao map)",
+    "version":  "2026.12.06.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.06.1/CtdtAuto.exe",
+    "changelog":  "Thêm chế độ quay vé Dream Pot tự động tới khi hết vé; bổ sung cửa sổ Hướng dẫn sử dụng chi tiết ngay trong ứng dụng (cài đặt MEmu, màn hình Windows, cách dùng Auto và kiểm tra nhanh cấu hình MEmu).",
     "required":  false
 }

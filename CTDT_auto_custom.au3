@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.04.1)
-#pragma compile(ProductVersion, 2026.12.04.1)
+#pragma compile(FileVersion, 2026.12.06.1)
+#pragma compile(ProductVersion, 2026.12.06.1)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,10 +18627,11 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.04.1"
+Global Const $UPDATE_VERSION = "2026.12.06.1"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
+Global $HGUIDEFORM = 0, $LGUIDEMENU = 0, $LGUIDETITLE = 0, $EGUIDEBODY = 0
 Global $SAMINI = @ScriptDir & "\auto_modes.ini", $AMMAINIDS[1] = [0], $AMCURMODE = 0, $HAMFORM = 0
 
 $MAINFORM = GUICreate("CTDT Auto", $UI_MAIN_W, $UI_MAIN_H)
@@ -18657,7 +18658,7 @@ GUIStartGroup()
 ; All expanded-only controls are created consecutively between these two IDs.
 Global $uiFirstSetting = UI_BLOCK(0, 38, 160, 246, $UI_RAIL)
 Global $uiModeCaption = UI_HEADER("CTDT Auto", "", $UI_MAIN_W, 440)
-UI_HEADER_LINK("Hướng dẫn", 475, 80, "OpenGoogleDriveLinkhd")
+UI_HEADER_LINK("Hướng dẫn", 475, 80, "GUIDE_OPEN")
 UI_HEADER_LINK("Cập nhật", 560, 78, "UPDATE_OPEN")
 
 UI_TITLE("Chế độ chạy", 10, 44, 140, $UI_RAIL)
@@ -18930,13 +18931,15 @@ Global $HEVNWAIT = 0                     ; Event: luc quet het danh sach khong c
 ; Farm 1 Map (che do 10): dau van tay map da chon (luc dong / luc mo), may da nap, so tran lan chay nay, dem lan khong tim thay
 Global $FMFPC = "" , $FMFPO = "" , $FMLOADED = "" , $IFMRUN = 0 , $IFMMISS = 0
 Global $HFMHOME = 0 , $HFMPLAY = 0 , $SFMSIG = "" , $HFMSTATIC = 0 , $IFMROUTE = 0
+; Dream Pot (che do 11): so lan Perform Transfer lan chay nay, dang cho bang xac nhan sau khi bam nut (moc + nut nao), x10 khong con dung duoc
+Global $IDPRUN = 0 , $HDPPEND = 0 , $SDPPEND = "" , $BDPNO10 = False , $HDPHOME = 0
 Global $BINRESTART = False                ; GAMEERRRESTART dang cho game tai lai (chong goi long nhau)
 Global $HTABFIX = 0 , $ITABFIX = 0 , $HTABFIXLAST = 0        ; EXTRATAB_FIX: so lan dong rieng tab Chrome trong 3 phut + lan dong gan nhat
 ; tham so dong lenh /win=<ten cua so MEmu>, vd: CTDT_auto_custom.exe /win=(1)
 Global $SWANTWIN = ""
 For $iArg = 1 To $CmdLine[0]
 	If StringLeft ( $CmdLine[$iArg] , 5 ) = "/win=" Then $SWANTWIN = StringMid ( $CmdLine[$iArg] , 6 )
-	; /mode=N : chon san che do goc N (1 Cup, 2 Training, 3 World Challenge, 4 Events, 5 Story, 6 League, 7 Raid, 8 Rank, 9 Daily, 10 Farm 1 Map)
+	; /mode=N : chon san che do goc N (1 Cup, 2 Training, 3 World Challenge, 4 Events, 5 Story, 6 League, 7 Raid, 8 Rank, 9 Daily, 10 Farm 1 Map, 11 Dream Pot)
 	If StringLeft ( $CmdLine[$iArg] , 6 ) = "/mode=" Then
 		Local $iWantMode = AM_FINDBUILTIN ( Number ( StringMid ( $CmdLine[$iArg] , 7 ) ) )
 		If $iWantMode > 0 Then
@@ -18970,7 +18973,7 @@ Global $HZOOMGUI        = 0
 Global $IZOOMLBL        = 0
 Global $ECUSTOMLIST, $IP1, $IP2, $IP3, $IPCLICK, $IPDELAY, $IPNOTE
 ; --- Mode Editor globals (PHAI khai bao truoc vong lap chinh) ---
-Global $AMBASENAMES[11] = [ "Tự tạo" , "Cup Champion" , "Training / FPTransfer" , "World Challenge" , "Events" , "Story" , "League" , "Raid" , "Rank Match" , "Daily/Evolve" , "Farm 1 Map" ]
+Global $AMBASENAMES[12] = [ "Tự tạo" , "Cup Champion" , "Training / FPTransfer" , "World Challenge" , "Events" , "Story" , "League" , "Raid" , "Rank Match" , "Daily/Evolve" , "Farm 1 Map" , "Dream Pot" ]
 Global $AMRT[1][8]
 Global $AMRTCOUNT = 0
 Global $AMRTTIME = ""
@@ -19053,6 +19056,8 @@ While 1
 			AUTOEVOL ( )
 		Case 10
 			AUTOFARMMAP ( )
+		Case 11
+			AUTODREAMPOT ( )
 		EndSwitch
 		; cac option bo sung / che do tu tao (Mode Editor)
 		AM_RUNFORMODE ( $IMODE )
@@ -19195,6 +19200,10 @@ Func BSTARTCLICK ( $bSilent = False )
 		$IFMMISS = 0
 		$HFMHOME = 0
 		$IFMROUTE = 0
+		$IDPRUN = 0
+		$HDPPEND = 0
+		$BDPNO10 = False
+		$HDPHOME = 0
 		$BRUN = True
 		CUSTOM_RELOAD ( )
 		AdlibRegister ( "PROCESS_CUSTOM_CLICKS" , 250 )
@@ -19562,7 +19571,7 @@ Func RELOADMODE ( )
 		NEXTDREAM ( )
 		ADSO ( )
 	EndIf
-	If $IMODE = 10 Then      ; Farm 1 Map: chi da lai 1 map da chon -> khoa cac tuy chon khong dung toi
+	If $IMODE = 10 Or $IMODE = 11 Then      ; Farm 1 Map / Dream Pot: khoa cac tuy chon khong dung toi
 		SELLD ( )
 		TRAININGCONFIG ( )
 		HOSTNHAND ( )
@@ -19967,6 +19976,300 @@ EndFunc
 Func OPENGOOGLEDRIVELINKHD ( )
 	Local $SGOOGLEDRIVEURLHD = "https://docs.google.com/document/d/1FE21wYpfcDL7BimvPrsuZFuMw3IHyd5Z/edit?usp=sharing&ouid=101413745667992729268&rtpof=true&sd=true"
 	ShellExecute ( $SGOOGLEDRIVEURLHD )
+EndFunc
+
+; ===================== Huong dan su dung truc tiep trong ung dung (them 06/12) =====================
+Func GUIDE_OPEN()
+	If $HGUIDEFORM <> 0 And WinExists($HGUIDEFORM) Then
+		GUISetState(@SW_SHOW, $HGUIDEFORM)
+		WinActivate($HGUIDEFORM)
+		Return
+	EndIf
+	$HGUIDEFORM = GUICreate("Hướng dẫn sử dụng • CTDT Auto", 840, 548, -1, -1, -1, -1, $MAINFORM)
+	If @Compiled Then
+		GUISetIcon(@AutoItExe, -1, $HGUIDEFORM)
+	ElseIf FileExists(@ScriptDir & "\CtdtAuto.ico") Then
+		GUISetIcon(@ScriptDir & "\CtdtAuto.ico", -1, $HGUIDEFORM)
+	EndIf
+	GUISetFont(9, 400, 0, "Segoe UI", $HGUIDEFORM)
+	GUISetBkColor($UI_BG, $HGUIDEFORM)
+	GUISetOnEvent($GUI_EVENT_CLOSE, "GUIDE_CLOSE", $HGUIDEFORM)
+	UI_HEADER("Hướng dẫn sử dụng CTDT Auto", "Chọn mục bên trái để xem chi tiết cách cài đặt MEmu, màn hình và cách dùng Auto.", 840)
+
+	UI_BLOCK(0, 38, 228, 444, $UI_RAIL)
+	UI_BLOCK(228, 38, 1, 444, $UI_LINE)
+	UI_TITLE("Mục lục", 14, 48, 200, $UI_RAIL)
+	Local $iLB = BitOR(0x0001, 0x0100, $WS_VSCROLL, $WS_BORDER)
+	$LGUIDEMENU = GUICtrlCreateList("", 14, 76, 200, 392, $iLB)
+	GUICtrlSetFont($LGUIDEMENU, 9.5, 400, 0, "Segoe UI")
+	GUICtrlSetOnEvent($LGUIDEMENU, "GUIDE_ONSEL")
+	GUICtrlSetData($LGUIDEMENU, _
+		"1. Bắt đầu nhanh (3 bước)|" & _
+		"2. Màn hình Windows|" & _
+		"3. Cài đặt MEmu Player|" & _
+		"4. Cài đặt trong game CTDT|" & _
+		"5. Cách dùng bảng điều khiển|" & _
+		"6. Chi tiết các chế độ chạy|" & _
+		"7. Nâng cao & Khắc phục lỗi")
+
+	$LGUIDETITLE = UI_TITLE("", 246, 48, 576)
+	$EGUIDEBODY = GUICtrlCreateEdit("", 246, 76, 576, 392, BitOR($ES_MULTILINE, $ES_READONLY, $ES_AUTOVSCROLL, $WS_VSCROLL, $WS_BORDER))
+	GUICtrlSetFont($EGUIDEBODY, 9.5, 400, 0, "Segoe UI")
+	GUICtrlSetColor($EGUIDEBODY, $UI_INK)
+	GUICtrlSetBkColor($EGUIDEBODY, 0xFFFFFF)
+
+	UI_BLOCK(0, 482, 840, 1, $UI_LINE)
+	UI_BUTTON("Kiểm tra MEmu đang gán", 14, 496, 180, 34, "GUIDE_CHECK_MEMU")
+	UI_BUTTON("Tải MEmu Player", 202, 496, 136, 34, "GUIDE_OPEN_MEMUWEB")
+	UI_BUTTON("Tài liệu kèm ảnh (Web)", 346, 496, 170, 34, "OPENGOOGLEDRIVELINKHD")
+	UI_BUTTON("Đóng", 732, 496, 90, 34, "GUIDE_CLOSE", True)
+
+	GUICtrlSendMsg($LGUIDEMENU, 0x186, 0, 0) ; LB_SETCURSEL = 0
+	GUIDE_SHOWTOPIC(0)
+	GUISetState(@SW_SHOW, $HGUIDEFORM)
+	GUICtrlSetState($LGUIDEMENU, $GUI_FOCUS)
+	GUISwitch($MAINFORM)
+EndFunc
+
+Func GUIDE_CLOSE()
+	If $HGUIDEFORM <> 0 Then
+		GUIDelete($HGUIDEFORM)
+		$HGUIDEFORM = 0
+		$LGUIDEMENU = 0
+		$LGUIDETITLE = 0
+		$EGUIDEBODY = 0
+	EndIf
+	GUISwitch($MAINFORM)
+EndFunc
+
+Func GUIDE_OPEN_MEMUWEB()
+	ShellExecute("https://www.memuplay.com/")
+EndFunc
+
+Func GUIDE_ONSEL()
+	If $LGUIDEMENU = 0 Then Return
+	Local $iIdx = GUICtrlSendMsg($LGUIDEMENU, 0x188, 0, 0) ; LB_GETCURSEL
+	If $iIdx < 0 Then $iIdx = 0
+	GUIDE_SHOWTOPIC($iIdx)
+EndFunc
+
+Func GUIDE_SHOWTOPIC($iIdx)
+	Local $sTitle = "", $sBody = ""
+	Switch $iIdx
+		Case 0
+			$sTitle = "1. Bắt đầu nhanh trong 3 bước"
+			$sBody = _
+				"Chào mừng bạn đến với CTDT Auto! Để Auto nhận diện hình ảnh và tự động bấm chính xác 100%, bạn chỉ cần chuẩn bị đúng 1 lần đầu theo 3 bước sau:" & @CRLF & @CRLF & _
+				"■ BƯỚC 1 — Thiết lập Windows & MEmu Player:" & @CRLF & _
+				"  • Trên Windows: Độ phân giải màn hình 1920x1080 (hoặc 1680x1050), tỷ lệ thu phóng (Scale) để 100%." & @CRLF & _
+				"  • Trên MEmu Player: Dùng Android 9.0 (64-bit), chế độ đồ họa DirectX, độ phân giải tùy chỉnh 800 x 400 (133 DPI)." & @CRLF & _
+				"  • Đặt biểu tượng game Captain Tsubasa ở VỊ TRÍ THỨ 5 trên HÀNG ĐẦU TIÊN ngoài màn hình chính MEmu (để Auto tự mở lại game khi văng hoặc thoát quảng cáo)." & @CRLF & @CRLF & _
+				"■ BƯỚC 2 — Thiết lập trong game Captain Tsubasa:" & @CRLF & _
+				"  • Ngôn ngữ game: Tiếng Anh (English)." & @CRLF & _
+				"  • Vào Settings > Gameplay chỉnh: Strategy = Offence | Control Mode = Auto | Control Mode Type = No Semi-Auto | Auto Speed = High-Speed." & @CRLF & @CRLF & _
+				"■ BƯỚC 3 — Kết nối và chạy Auto:" & @CRLF & _
+				"  1. Mở giả lập MEmu và vào game." & @CRLF & _
+				"  2. Mở CtdtAuto.exe — ứng dụng sẽ tự nhận diện và gắn ngay dưới đáy cửa sổ MEmu (hoặc bấm nút [Gán cửa sổ] rồi nhấp vào giả lập)." & @CRLF & _
+				"  3. Bấm nút [Chỉnh kích thước] để đưa khung giả lập về chuẩn 841 x 433." & @CRLF & _
+				"  4. Chọn chế độ ở cột [Chế độ chạy] bên trái → nhấn [Bắt đầu] để chạy!" & @CRLF & @CRLF & _
+				"💡 MẸO NHANH: Bạn có thể bấm nút [Kiểm tra MEmu đang gán] ngay góc trái dưới cửa sổ này để Auto tự kiểm tra xem MEmu của bạn đã chỉnh đúng thông số chưa."
+
+		Case 1
+			$sTitle = "2. Chỉnh độ phân giải & hiển thị màn hình Windows"
+			$sBody = _
+				"Auto đọc màu điểm ảnh trực tiếp từ cửa sổ giả lập, nên thiết lập hiển thị của Windows cần chuẩn để không bị lệch khung:" & @CRLF & @CRLF & _
+				"■ Cách mở cài đặt màn hình Windows:" & @CRLF & _
+				"  • Nhấp chuột phải vào vùng trống ngoài màn hình Desktop → chọn [Display settings]." & @CRLF & @CRLF & _
+				"■ Các thông số cần chỉnh:" & @CRLF & _
+				"  1. Display resolution (Độ phân giải màn hình):" & @CRLF & _
+				"     • Khuyến nghị: 1920 x 1080 (Full HD) hoặc 1680 x 1050." & @CRLF & _
+				"     • Màn hình phải đủ rộng để cửa sổ MEmu (841 x 433) hiển thị trọn vẹn, không bị tràn ra ngoài mép màn hình." & @CRLF & @CRLF & _
+				"  2. Scale and layout (Change the size of text, apps, and other items):" & @CRLF & _
+				"     • Khuyến nghị đặt ở mức: 100%." & @CRLF & _
+				"     • Lưu ý: Nếu để 125% hoặc 150% trên laptop màn nhỏ, Windows có thể tự phóng to khung cửa sổ làm lệch tọa độ click. Khi đó hãy đưa về 100%." & @CRLF & @CRLF & _
+				"■ Lưu ý khi treo máy:" & @CRLF & _
+				"  • KHÔNG bấm nút thu nhỏ (Minimize '_') cửa sổ MEmu xuống thanh Taskbar (khi thu nhỏ Windows sẽ ngừng vẽ hình ảnh cửa sổ khiến Auto không đọc được pixel)." & @CRLF & _
+				"  • Bạn vẫn có thể làm việc khác hoặc để cửa sổ khác đè lên một phần giả lập bình thường." & @CRLF & _
+				"  • Lần đầu mở CtdtAuto.exe nếu hiện bảng xanh 'Windows protected your PC': bấm [More info] → chọn [Run anyway]. Nếu Auto không click được vào MEmu, hãy nhấp chuột phải vào CtdtAuto.exe chọn [Run as administrator]."
+
+		Case 2
+			$sTitle = "3. Cách cài đặt giả lập MEmu Player chuẩn cho Auto"
+			$sBody = _
+				"1. TẢI VÀ TẠO MÁY ẢO:" & @CRLF & _
+				"  • Tải MEmu Player tại: https://www.memuplay.com/ (hoặc bấm nút [Tải MEmu Player] bên dưới)." & @CRLF & _
+				"  • Mở Multi-MEmu: sử dụng bản mặc định Android 9.0 (64-bit). Không dùng Android 7.1 hoặc Android 12." & @CRLF & _
+				"  • Nên đặt tên ngắn gọn cho từng máy ảo trong Multi-MEmu (ví dụ: VN1, VN2, EU, JP...) để dễ phân biệt khi chạy nhiều tab." & @CRLF & @CRLF & _
+				"2. CHỈNH CÀI ĐẶT TRONG MEMU (bấm biểu tượng bánh răng Settings cạnh máy ảo):" & @CRLF & _
+				"  ■ Mục Engine (Nhân xử lý):" & @CRLF & _
+				"    • Render mode (Chế độ đồ họa): BẮT BUỘC chọn [DirectX]." & @CRLF & _
+				"      (DirectX giúp Auto đọc điểm ảnh chính xác và click ngầm không chiếm chuột)." & @CRLF & _
+				"    • CPU / RAM: Khuyến nghị từ 2 CPU và RAM 4096 MB trở lên." & @CRLF & @CRLF & _
+				"  ■ Mục Display (Hiển thị) — QUAN TRỌNG NHẤT:" & @CRLF & _
+				"    • Resolution: Chọn [Customize] (Tùy chỉnh) và nhập:" & @CRLF & _
+				"        Width (Rộng) = 800   |   Height (Cao) = 400   |   DPI = 133" & @CRLF & _
+				"    • Rotate screen (Tự xoay màn hình): OFF (Tắt)" & @CRLF & _
+				"    • Fixed window size (Cố định kích thước cửa sổ): ON (Bật — chống vô tình kéo lệch viền)" & @CRLF & _
+				"    • Force landscape (Ép màn hình ngang): ON (Bật)" & @CRLF & @CRLF & _
+				"  ■ Mục Appearance (Giao diện):" & @CRLF & _
+				"    • Window position: Chọn [Remember] để MEmu tự nhớ vị trí cửa sổ cho lần mở sau." & @CRLF & @CRLF & _
+				"3. VỊ TRÍ ICON GAME TRÊN MÀN HÌNH ANDROID CỦA MEMU:" & @CRLF & _
+				"  • Kéo biểu tượng game Captain Tsubasa đặt vào VỊ TRÍ THỨ 5 (từ trái đếm sang) trên HÀNG ĐẦU TIÊN của màn hình chính MEmu." & @CRLF & _
+				"  • Khi game bị treo, văng hoặc sau khi xem quảng cáo xong, Auto sẽ bấm đúng vị trí này (tọa độ 672, 145) để mở lại game."
+
+		Case 3
+			$sTitle = "4. Cài đặt bắt buộc bên trong game Captain Tsubasa"
+			$sBody = _
+				"Trước khi bật Auto, hãy vào game thiết lập một lần các mục sau:" & @CRLF & @CRLF & _
+				"1. NGÔN NGỮ GAME:" & @CRLF & _
+				"  • Chuyển ngôn ngữ hiển thị sang Tiếng Anh (English) để khớp chữ và nút bấm." & @CRLF & @CRLF & _
+				"2. CÀI ĐẶT TRẬN ĐẤU (Vào bánh răng góc trên → Options / Settings → Gameplay):" & @CRLF & _
+				"  • Default Strategy: Offence" & @CRLF & _
+				"  • Default Control Mode: Auto" & @CRLF & _
+				"  • Control Mode Type: No Semi-Auto  (rất quan trọng — tắt Semi-Auto để không bị đứng chờ bấm lệnh khi đối mặt cầu thủ)" & @CRLF & _
+				"  • Auto Mode Speed: High-Speed  (tăng tốc x2 trận đấu)" & @CRLF & @CRLF & _
+				"3. CÀI ĐẶT CHỌN BẠN & KHO CẦU THỦ:" & @CRLF & _
+				"  • Ở màn Select Friend trước trận: bật tùy chọn ưu tiên đẩy Friend nhận 50 FP lên đầu danh sách." & @CRLF & _
+				"  • Dọn dẹp Kho cầu thủ (Player List) cho rộng chỗ trước khi treo máy lâu. Bạn có thể tích chọn Bán thẻ [N] / [R] trên giao diện Auto để tự bán thẻ rác." & @CRLF & @CRLF & _
+				"4. CÁC MÀN CHƠI ĐẶC BIỆT CẦN LƯU Ý:" & @CRLF & _
+				"  • Auto đá tự động thông thường, KHÔNG hỗ trợ các màn yêu cầu điều kiện đặc biệt như: ghi bàn bằng bóng thấp (Low) / bóng cao (High) / ghi 3 bàn bằng AM-DM / ghi bàn bằng cầu thủ chỉ định." & @CRLF & _
+				"  • Với các màn đặc biệt này bạn nên tự đá tay cho qua lần đầu." & @CRLF & _
+				"  • Với chế độ Raid: trong bộ lọc của game chỉ nên bật hiển thị các màn cấp B, C và bấm mũi tên sắp xếp từ yếu đến mạnh để vét Dreamball an toàn."
+
+		Case 4
+			$sTitle = "5. Cách dùng bảng điều khiển CTDT Auto"
+			$sBody = _
+				"■ KẾT NỐI GIẢ LẬP & CHẠY NHIỀU TÀI KHOẢN:" & @CRLF & _
+				"  • Tự động gán: Ngay khi mở CtdtAuto.exe, ứng dụng tự tìm cửa sổ MEmu đang rảnh, tự gắn kết nối và neo gọn ngay cạnh dưới cửa sổ MEmu đó." & @CRLF & _
+				"  • Gán thủ công: Bấm nút [Gán cửa sổ] → rê chuột lên cửa sổ giả lập muốn điều khiển → nhấp chuột trái (nhấn Esc nếu muốn hủy)." & @CRLF & _
+				"  • Chạy nhiều giả lập cùng lúc: Mở bao nhiêu cửa sổ MEmu thì mở bấy nhiêu lần CtdtAuto.exe. Mỗi bảng Auto sẽ tự nhận riêng một giả lập không trùng nhau." & @CRLF & @CRLF & _
+				"■ CÁC NÚT THANH CÔNG CỤ DƯỚI CÙNG:" & @CRLF & _
+				"  • [Bắt đầu] / [Dừng]: Khởi chạy hoặc dừng Auto. Khi bắt đầu chạy, bảng điều khiển tự động thu gọn thành thanh nhỏ dưới đáy MEmu cho đỡ tốn chỗ." & @CRLF & _
+				"  • [Chỉnh kích thước]: Đưa cửa sổ MEmu đang gán về đúng kích thước chuẩn 841 x 433. (Nếu bấm Bắt đầu vẫn báo sai kích thước, hãy đổi tên MEmu trong Multi-MEmu rồi mở lại)." & @CRLF & _
+				"  • [Click tùy chỉnh]: Mở bảng tạo quy tắc tự động bấm theo điểm màu." & @CRLF & _
+				"  • [Thu gọn] / [Mở rộng]: Thu nhỏ hoặc mở rộng toàn bộ khung cài đặt." & @CRLF & @CRLF & _
+				"■ CÁC NHÓM TÙY CHỌN TRÊN GIAO DIỆN:" & @CRLF & _
+				"  • Thi đấu: Chọn Kịch bản sự kiện, Cách tham gia (Nhận bóng = chỉ đá màn NEW lấy bi; Chơi solo; Vào phòng / Tạo phòng Global hoặc Club), Số người chờ khi tạo phòng, và tích Next Dream / Hidden nếu cần." & @CRLF & _
+				"  • Huấn luyện cầu thủ & Bán thẻ: Tích chọn nâng SSR, EX, Tiến hóa +4, Nâng kỹ năng, Gỡ tim, và tự động bán thẻ N / R / SR khi đầy kho." & @CRLF & _
+				"  • Tài nguyên:" & @CRLF & _
+				"      - [Energy Ball]: Tự dùng bóng hồi thể lực khi hết năng lượng." & @CRLF & _
+				"      - [Vé Skip]: Ưu tiên dùng vé Skip để cày nhanh điểm sự kiện (nhớ canh dừng khi đủ điểm)." & @CRLF & _
+				"      - [Quảng cáo]: Tự xem quảng cáo nhận thưởng, hồi năng lượng và nhân đôi phần thưởng." & @CRLF & _
+				"  • Giám sát:" & @CRLF & _
+				"      - [Phát hiện treo sau ... giây]: Mặc định 150 giây nếu màn hình đứng yên do đơ/lỗi, Auto tự đóng tab ứng dụng và mở lại game." & @CRLF & _
+				"      - [Tiếp tục trận]: Tự vào đá tiếp trận đang dở sau khi mở lại game."
+
+		Case 5
+			$sTitle = "6. Hướng dẫn chi tiết từng chế độ chạy"
+			$sBody = _
+				"1. DAILY/EVOLVE (Chế độ làm nhiệm vụ hằng ngày — mặc định):" & @CRLF & _
+				"  • Tự động chạy trọn gói 7 bước mỗi ngày: (1) Đá 3 trận League + 3 trận Daily lấy điểm kỹ năng → (2) Vào Exchange Shop mua vé Skip → (3) Nhận bi miễn phí + xem quảng cáo Daily Bonus → (4) Quay Rewarded Ads Transfer → (5) Đá Main Story màn 1 xem quảng cáo x2 (3 lần) → (6) Nhận toàn bộ quà Missions & Presents → (7) Tự dừng (hoặc chuyển sang chế độ kế tiếp trong Hàng đợi)." & @CRLF & @CRLF & _
+				"2. EVENTS:" & @CRLF & _
+				"  • Tự động quét và đá các map chưa clear trong Event Matches (hết map sẽ tự chuyển sang Special Scenario để vét tiếp), hoặc cày điểm sự kiện theo Cách tham gia đã chọn (Solo / Global / Club / Vé Skip)." & @CRLF & @CRLF & _
+				"3. FARM 1 MAP (Cày lặp lại duy nhất 1 map chỉ định):" & @CRLF & _
+				"  • Bước 1: Trong game, mở màn hình có danh sách map (Main Story, Event Matches, Special Scenario...) và chọn sẵn độ khó (Normal/Hard/Extreme)." & @CRLF & _
+				"  • Bước 2: Chọn chế độ [Farm 1 Map] → bấm [Bắt đầu] để mở bảng thiết lập." & @CRLF & _
+				"  • Bước 3: Bấm [Chọn map] rồi nhấp CHUỘT PHẢI vào đúng dòng map muốn cày trong game." & @CRLF & _
+				"  • Bước 4 (Tùy chọn chống văng game): Đưa game về màn hình chính, bấm [Ghi đường vào map], nhấp CHUỘT PHẢI lần lượt vào từng nút dẫn vào danh sách map rồi bấm [Xong - lưu]. Nếu đang farm bị văng game, Auto sẽ tự mở lại game và đi theo đường này vào đá tiếp!" & @CRLF & _
+				"  • Bước 5: Nhập Số trận cần đá (0 = không giới hạn) và Số lần hồi năng lượng/ngày (mặc định 1000) → nhấn [Bắt đầu]." & @CRLF & @CRLF & _
+				"4. DREAM POT (Quay vé Dreamball Dream Pot Transfer):" & @CRLF & _
+				"  • Trong game, mở sẵn màn hình banner [Dreamball Dream Pot Transfer]." & @CRLF & _
+				"  • Chọn chế độ [Dream Pot] → bấm [Bắt đầu]. Auto tự quay x10 liên tục, tự vuốt SHOOT! và bấm Skip; khi còn dưới 10 vé sẽ tự chuyển sang quay x1 cho tới khi hết sạch vé thì tự dừng (chỉ quay bằng vé, tuyệt đối không tiêu Dreamball)." & @CRLF & @CRLF & _
+				"5. STORY / RAID / WORLD CHALLENGE / LEAGUE / CUP CHAMPION / RANK MATCH:" & @CRLF & _
+				"  • Story: Tự động cày cốt truyện lấy Dreamball (tích thêm [Next Dream] nếu muốn cày phần Next Dream)." & @CRLF & _
+				"  • Raid: Vét map NEW lấy bi (tích [Hidden] và mở sẵn banner Hidden nếu muốn đá Hidden)." & @CRLF & _
+				"  • World Challenge: Tự chọn màn và tự thay cầu thủ khi hết thể lực (nên nâng sẵn nhiều cầu thủ UR)." & @CRLF & _
+				"  • League / Cup Champion / Rank Match: Chọn sẵn đội hình trong game rồi bật Auto để đá làm nhiệm vụ hoặc cày điểm." & @CRLF & @CRLF & _
+				"6. TRAINING / FPTRANSFER:" & @CRLF & _
+				"  • Huấn luyện SSR: Đánh dấu Tim (Favorite) cho các thẻ SSR cần nâng → chọn sẵn mốc kỹ năng (Max99/70/50/30) nếu cần → vào PLAYERS > PLAYER LIST/EVOLVE lọc hiện các thẻ đã gắn Tim → nhấn [Bắt đầu]." & @CRLF & _
+				"  • Quay Friend Point: Mở màn hình Friend Point Transfer trong game → nhấn [Bắt đầu]."
+
+		Case Else
+			$sTitle = "7. Tính năng nâng cao & Mẹo khắc phục sự cố"
+			$sBody = _
+				"■ HÀNG ĐỢI CHẾ ĐỘ (Nút [Hàng đợi]):" & @CRLF & _
+				"  • Cho phép xếp lịch chạy lần lượt nhiều chế độ cho từng giả lập (ví dụ: chạy Daily/Evolve xong tự động nhảy sang Events hoặc Farm 1 Map)." & @CRLF & _
+				"  • Tích [Bật chạy lần lượt], thêm các chế độ theo thứ tự mong muốn rồi đóng lại." & @CRLF & @CRLF & _
+				"■ CHỈNH CHẾ ĐỘ & CLICK TÙY CHỈNH:" & @CRLF & _
+				"  • [Click tùy chỉnh]: Dùng để tự đóng các popup lạ hoặc bấm nút riêng. Bấm [Lấy điểm], rê kính lúp tới vị trí trên game và nhấp CHUỘT PHẢI để lấy tọa độ + mã màu (nhấn Esc để hủy). Mọi cửa sổ Auto đang mở sẽ tự động dùng chung tệp custom_clicks.ini." & @CRLF & _
+				"  • [Chỉnh chế độ]: Cho phép tạo hẳn chế độ mới hoặc thêm bước phụ chạy kèm chế độ gốc (kiểu 'Luôn quét' hoặc 'Khi chế độ gốc hết lượt')." & @CRLF & @CRLF & _
+				"■ THAM SỐ DÒNG LỆNH & TỰ CHẠY (CHO NGƯỜI CHẠY NHIỀU MÁY):" & @CRLF & _
+				"  • Mặc định khi mở Auto và nhận được cửa sổ MEmu, Auto sẽ tự bấm Bắt đầu. Nếu muốn tắt tự chạy khi mở, sửa AutoStart=0 trong tệp custom_clicks.ini." & @CRLF & _
+				"  • Có thể tạo Shortcut truyền sẵn tên cửa sổ và mã chế độ, ví dụ:" & @CRLF & _
+				"      CtdtAuto.exe /win=(VN1) /mode=9" & @CRLF & _
+				"    (Mã mode: 1=Cup, 2=Training, 3=World Challenge, 4=Events, 5=Story, 6=League, 7=Raid, 8=Rank, 9=Daily, 10=Farm 1 Map, 11=Dream Pot)." & @CRLF & @CRLF & _
+				"■ CẬP NHẬT PHIÊN BẢN MỚI (Nút [Cập nhật]):" & @CRLF & _
+				"  • Mỗi khi mở ứng dụng, CTDT Auto tự kiểm tra bản mới trên GitHub Releases và hỏi bạn cập nhật chỉ với 1 cú nhấp chuột (giữ nguyên toàn bộ cấu hình .ini của bạn)." & @CRLF & @CRLF & _
+				"■ KHẮC PHỤC LỖI THƯỜNG GẶP:" & @CRLF & _
+				"  • Auto báo đang chạy nhưng không bấm gì trong game:" & @CRLF & _
+				"    → Kiểm tra ngay: (1) MEmu đã chọn DirectX chưa? (2) Độ phân giải MEmu đã đúng 800x400 - 133 DPI chưa? (3) Đã bấm [Chỉnh kích thước] về 841x433 chưa? (4) Thử chạy CtdtAuto.exe bằng quyền Run as administrator." & @CRLF & _
+				"  • Khi xem quảng cáo xong không tự vào lại game:" & @CRLF & _
+				"    → Kiểm tra biểu tượng game Captain Tsubasa đã đặt đúng ô thứ 5 trên hàng 1 của màn hình MEmu chưa."
+	EndSwitch
+	GUICtrlSetData($LGUIDETITLE, $sTitle)
+	GUICtrlSetData($EGUIDEBODY, $sBody)
+	GUICtrlSendMsg($EGUIDEBODY, 0x00B1, 0, 0)     ; EM_SETSEL: bo boi den toan bo
+	GUICtrlSendMsg($EGUIDEBODY, 0x00B6, 0, -9999) ; EM_LINESCROLL: cuon ve dau trang
+EndFunc
+
+Func GUIDE_MEMUCFG($sKey)
+	If $SMEMUC = "" Or Not FileExists($SMEMUC) Or $IMEMUIDX < 0 Then Return ""
+	Local $iPid = Run('"' & $SMEMUC & '" getconfigex -i ' & $IMEMUIDX & ' ' & $sKey, "", @SW_HIDE, $STDOUT_CHILD)
+	ProcessWaitClose($iPid, 8)
+	Local $sOut = StdoutRead($iPid)
+	Local $aM = StringRegExp($sOut, "Value:\s*([^\r\n]+)", 1)
+	If IsArray($aM) Then Return StringStripWS($aM[0], 3)
+	Return ""
+EndFunc
+
+Func GUIDE_CHECK_MEMU()
+	Local $hParent = ($HGUIDEFORM <> 0 And WinExists($HGUIDEFORM)) ? $HGUIDEFORM : $MAINFORM
+	If Not UI_BINDING_VALID() Then GET_GAME_WINDOW(True)
+	If Not UI_BINDING_VALID() Then
+		MsgBox(48, "Kiểm tra MEmu", "Chưa tìm thấy cửa sổ giả lập MEmu đang mở." & @CRLF & @CRLF & "Hãy mở MEmu Player (hoặc bấm nút [Gán cửa sổ] ở giao diện chính) rồi thử lại.", 0, $hParent)
+		Return
+	EndIf
+	Local $aSz = WinGetClientSize($HWND)
+	Local $sWinSz = IsArray($aSz) ? ($aSz[0] & " x " & $aSz[1]) : "?"
+	Local $bWinOk = (IsArray($aSz) And $aSz[0] = 841 And $aSz[1] = 433)
+	Local $bAllOk = $bWinOk
+
+	Local $sReport = "Giả lập đang gán: " & $STEXT & @CRLF & @CRLF
+	$sReport &= ($bWinOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Kích thước cửa sổ: " & $sWinSz & " (chuẩn: 841 x 433)" & @CRLF
+
+	If MEMU_ADB("shell echo") Then
+		Local $sW = GUIDE_MEMUCFG("resolution_width")
+		Local $sH = GUIDE_MEMUCFG("resolution_height")
+		Local $sDpi = GUIDE_MEMUCFG("vbox_dpi")
+		Local $sRender = GUIDE_MEMUCFG("graphics_render_mode")
+
+		If $sW <> "" And $sH <> "" Then
+			Local $bResOk = (Number($sW) = 800 And Number($sH) = 400)
+			If Not $bResOk Then $bAllOk = False
+			$sReport &= ($bResOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Độ phân giải MEmu: " & $sW & " x " & $sH & " (chuẩn: 800 x 400)" & @CRLF
+		EndIf
+		If $sDpi <> "" Then
+			Local $bDpiOk = (Number($sDpi) = 133)
+			If Not $bDpiOk Then $bAllOk = False
+			$sReport &= ($bDpiOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Mật độ điểm ảnh (DPI): " & $sDpi & " (chuẩn: 133)" & @CRLF
+		EndIf
+		If $sRender <> "" Then
+			Local $bRenOk = (Number($sRender) = 1)
+			Local $sRenName = (Number($sRender) = 1) ? "DirectX" : "OpenGL (" & $sRender & ")"
+			If Not $bRenOk Then $bAllOk = False
+			$sReport &= ($bRenOk ? "✓ [ĐẠT] " : "✗ [CẦN SỬA] ") & "Chế độ đồ họa (Render mode): " & $sRenName & " (chuẩn: DirectX)" & @CRLF
+		EndIf
+	Else
+		$sReport &= "ℹ Không đọc được cấu hình sâu qua memuc.exe (hãy tự kiểm tra Display 800x400 - 133 DPI và DirectX trong Settings của MEmu)." & @CRLF
+	EndIf
+
+	$sReport &= @CRLF
+	If $bAllOk Then
+		$sReport &= "=> Tuyệt vời! Giả lập MEmu đã đúng chuẩn cấu hình để chạy Auto."
+		MsgBox(64, "Kết quả kiểm tra MEmu", $sReport, 0, $hParent)
+	Else
+		$sReport &= "=> Hãy chỉnh lại các mục [CẦN SỬA] theo Mục 3 (Cài đặt MEmu Player) hoặc bấm nút [Chỉnh kích thước] ở màn hình chính."
+		MsgBox(48, "Kết quả kiểm tra MEmu", $sReport, 0, $hParent)
+	EndIf
 EndFunc
 Func IS_NEWER_VERSION($sRemote, $sLocal)
     Local $aR = StringSplit($sRemote, ".", 2)
@@ -23002,6 +23305,137 @@ Func AUTOFARMMAP ( )
 		$HFMSTATIC = TimerInit ( )
 	EndIf
 EndFunc
+; ===================== Dream Pot (che do 11, them 06/12): quay "Dreamball Dream Pot Transfer" bang ve toi khi het ve =====================
+; Vong 1 lan x10: man chinh (Transfer x1 / x10 tim) -> bang xac nhan (Owned/Needed co icon VE) -> Perform Transfer -> Now Loading
+; -> SHOOT (vuot bong len, AT_ISSHOOT dung chung Ads Transfer) -> bong bay + nut Skip vang (AT_ISSKIP) -> man ket qua
+; (10 o phan thuong + nut tim "Transfer 10 More Times"). Ve < 10 -> nut x10 khong ra bang xac nhan -> ve man chinh bam x1.
+; x1 cung khong ra bang xac nhan -> HET VE -> dung. CHI bam Perform Transfer khi bang xac nhan co icon ve (khong tieu Dreamball).
+; Toa do = toa do cua so (screencap adb + 1,32), do tren may VN1 06/12.
+Func DP_PURPLE ( $x , $y )      ; nut tim dang bat (tat thi xam)
+	Local $c = Dec ( MEMORYREADPIXEL ( $x , $y , $HWND ) )
+	Local $r = BitAND ( BitShift ( $c , 16 ) , 255 ) , $g = BitAND ( BitShift ( $c , 8 ) , 255 ) , $b = BitAND ( $c , 255 )
+	Return $r > 160 And $b > 210 And $g < 140 And $b > $g + 90
+EndFunc
+Func DP_ISCONFIRM ( )      ; "Dreamball Dream Pot Transfer" Cancel / Perform Transfer, o Owned + Needed co icon ve vang
+	Return CHECKCOLORT ( 186 , 127 , 0x3D78DE , 25 ) And CHECKCOLORT ( 616 , 127 , 0x4070DD , 25 ) And CHECKCOLORT ( 259 , 307 , 0xF7795A , 25 ) _
+			And CHECKCOLORT ( 421 , 307 , 0xA8F65C , 25 ) And CHECKCOLORT ( 546 , 307 , 0xA8F65C , 25 ) _
+			And CHECKCOLORT ( 306 , 224 , 0xFFF5D1 , 30 ) And CHECKCOLORT ( 456 , 224 , 0xFFDD72 , 35 )
+EndFunc
+Func DP_ISMAIN ( )         ; man Dream Pot: Back/Home cam (thap), nut Details vang, thanh Owned + logo "Dream Pot" (de khong bam nham banner khac)
+	Return CHECKCOLORT ( 57 , 402 , 0xF48325 , 25 ) And CHECKCOLORT ( 151 , 402 , 0xF48325 , 25 ) And CHECKCOLORT ( 741 , 50 , 0xF2E553 , 25 ) _
+			And CHECKCOLORT ( 561 , 410 , 0x3A434A , 15 ) _
+			And CHECKCOLORT ( 561 , 94 , 0x99FFFF , 35 ) And CHECKCOLORT ( 581 , 144 , 0xFFE946 , 35 ) And CHECKCOLORT ( 701 , 160 , 0xFFFF71 , 35 )
+EndFunc
+; man danh sach Transfer (Back/Home cam thap + thanh Owned) nhung KHONG phai Dream Pot.
+; 06/12: quay het ve -> banner Dream Pot BIEN MAT khoi danh sach, game nhay sang banner dau (5th Anniversary...) -> het ve
+Func DP_ISOTHERBANNER ( )
+	Return CHECKCOLORT ( 57 , 402 , 0xF48325 , 25 ) And CHECKCOLORT ( 151 , 402 , 0xF48325 , 25 ) And CHECKCOLORT ( 561 , 410 , 0x3A434A , 15 ) And Not DP_ISMAIN ( )
+EndFunc
+Func DP_ISRESULT ( )       ; man ket qua: Back/Home cam (goc trai duoi chuan) + thanh Owned goc phai duoi
+	Return CHECKCOLORT ( 30 , 413 , 0xC95F13 , 20 ) And CHECKCOLORT ( 130 , 413 , 0xE06B16 , 20 ) And CHECKCOLORT ( 601 , 415 , 0x3A434A , 15 ) And CHECKCOLORT ( 651 , 415 , 0x3A4247 , 15 )
+EndFunc
+Func DP_STOP ( $sStatus , $sLog )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Dream Pot: " & $sStatus , 0 , 0 )
+	AUTOLOG ( "Dream Pot: " & $sLog & " (da quay " & $IDPRUN & " luot) -> DUNG AUTO" )
+	AM_ONFINISH ( 11 )
+	$BRUN = False
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Sẵn sàng" , 1 , 0 )
+	UI_RUN_BUTTON ( False )
+	AM_QUEUENEXT ( )
+EndFunc
+Func DP_PRESS ( $x , $y , $sWhat )      ; bam nut quay, cho bang xac nhan toi da 7s
+	SENDCLICK ( $x + $APOS [ 0 ] , $y + $APOS [ 1 ] , $APOS )
+	$HDPPEND = TimerInit ( )
+	$SDPPEND = $sWhat
+	Sleep ( 1500 )
+EndFunc
+Func AUTODREAMPOT ( )
+	; 1. bang xac nhan (co icon ve) -> Perform Transfer
+	If DP_ISCONFIRM ( ) Then
+		Sleep ( 500 )
+		If Not DP_ISCONFIRM ( ) Then Return
+		$HDPPEND = 0
+		$IDPRUN += 1
+		AUTOLOG ( "Dream Pot: Perform Transfer (lan " & $IDPRUN & ")" )
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Dream Pot: quay lần " & $IDPRUN , 0 , 0 )
+		SENDCLICK ( 483 + $APOS [ 0 ] , 317 + $APOS [ 1 ] , $APOS )      ; Perform Transfer
+		Sleep ( 3000 )
+		Return
+	EndIf
+	; 2. vua bam nut quay ma chua thay bang xac nhan
+	If $HDPPEND <> 0 Then
+		If TimerDiff ( $HDPPEND ) < 7000 Then
+			DIALOGHANDLING ( )      ; popup 1 nut OK (vd thieu ve) -> OK
+			Return
+		EndIf
+		$HDPPEND = 0
+		Switch $SDPPEND
+			Case "res"
+				AUTOLOG ( "Dream Pot: nut quay tiep o man ket qua khong ra bang xac nhan -> ve man Dream Pot" )
+				SENDCLICK ( 50 + $APOS [ 0 ] , 413 + $APOS [ 1 ] , $APOS )      ; Back
+				Sleep ( 4000 )
+			Case "m10"
+				AUTOLOG ( "Dream Pot: x10 khong ra bang xac nhan (it hon 10 ve) -> quay x1" )
+				$BDPNO10 = True
+			Case "m1"
+				DP_STOP ( "hết vé -> dừng (đã quay " & $IDPRUN & " lượt)" , "x1 khong ra bang xac nhan = het ve" )
+		EndSwitch
+		Return
+	EndIf
+	; 3. SHOOT -> vuot bong len
+	If AT_ISSHOOT ( ) Then
+		MEMU_ADB ( "shell input swipe 400 290 400 40 250" )
+		Sleep ( 2500 )
+		Return
+	EndIf
+	; 4. bong bay -> Skip
+	If AT_ISSKIP ( ) Then
+		SENDCLICK ( 690 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )
+		Sleep ( 2000 )
+		Return
+	EndIf
+	If ISLOADING ( ) Then Return
+	; 5. man ket qua -> quay tiep (nut tim); nut xam -> ve man Dream Pot
+	If DP_ISRESULT ( ) Then
+		$HDPHOME = 0
+		Sleep ( 800 )
+		If DP_PURPLE ( 319 , 400 ) And DP_PURPLE ( 456 , 400 ) And Not $BDPNO10 Then
+			DP_PRESS ( 401 , 387 , "res" )
+		Else
+			SENDCLICK ( 50 + $APOS [ 0 ] , 413 + $APOS [ 1 ] , $APOS )      ; Back
+			Sleep ( 4000 )
+		EndIf
+		Return
+	EndIf
+	; 6. man Dream Pot -> x10 (con >= 10 ve) / x1
+	If DP_ISMAIN ( ) Then
+		$HDPHOME = 0
+		Sleep ( 800 )
+		If Not DP_ISMAIN ( ) Then Return
+		If Not $BDPNO10 And DP_PURPLE ( 651 , 352 ) And DP_PURPLE ( 641 , 352 ) Then
+			DP_PRESS ( 673 , 349 , "m10" )
+		ElseIf DP_PURPLE ( 566 , 352 ) And DP_PURPLE ( 557 , 352 ) Then
+			DP_PRESS ( 589 , 349 , "m1" )
+		Else
+			DP_STOP ( "nút quay đã tắt (hết vé / hết phần thưởng) -> dừng" , "nut x1/x10 da tat" )
+		EndIf
+		Return
+	EndIf
+	; 7. danh sach Transfer nhung khong con banner Dream Pot (giu 6s) -> het ve
+	If DP_ISOTHERBANNER ( ) Then
+		Sleep ( 6000 )
+		If DP_ISOTHERBANNER ( ) Then DP_STOP ( "banner Dream Pot đã biến mất (hết vé) -> dừng (đã quay " & $IDPRUN & " lượt)" , "banner Dream Pot bien mat khoi danh sach = het ve" )
+		Return
+	EndIf
+	DIALOGHANDLING ( )
+	; lac ra man hinh chinh -> khong biet duong vao Dream Pot -> dung
+	If ISHOMESCREEN ( ) Then
+		If $HDPHOME = 0 Then $HDPHOME = TimerInit ( )
+		If TimerDiff ( $HDPHOME ) > 20000 Then DP_STOP ( "đang ở màn hình chính -> dừng (mở lại Dream Pot rồi bấm Bắt đầu)" , "o man hinh chinh 20s" )
+		Return
+	EndIf
+	$HDPHOME = 0
+EndFunc
 ; ===================== Rewarded Ads Transfer (Daily Bonus > keo xuong > Go to Transfers) =====================
 Func AT_ISBANNER ( )      ; man "Rewarded Ads Transfer" luc moi vao (nut Ad Transfer goc phai)
 	Return CHECKCOLORT ( 610 , 340 , 0xA1DDFF , 25 ) And CHECKCOLORT ( 660 , 335 , 0xCEF5FD , 25 )
@@ -24206,10 +24640,10 @@ Func AM_ENSUREINI()
 		FileClose($h)
 	EndIf
 	; dam bao du 10 che do goc, theo thu tu cac nut radio cu (+ Farm 1 Map them 04/12)
-	Local $aDef[10][2] = [[4, "Events"], [6, "League"], [5, "Story"], [7, "Raid"], [3, "World Challenge"], _
-		[9, "Daily/Evolve"], [1, "Cup Champion"], [8, "Rank Match"], [2, "Training / FPTransfer"], [10, "Farm 1 Map"]]
+	Local $aDef[11][2] = [[4, "Events"], [6, "League"], [5, "Story"], [7, "Raid"], [3, "World Challenge"], _
+		[9, "Daily/Evolve"], [1, "Cup Champion"], [8, "Rank Match"], [2, "Training / FPTransfer"], [10, "Farm 1 Map"], [11, "Dream Pot"]]
 	Local $bNew = False
-	For $i = 0 To 9
+	For $i = 0 To 10
 		If AM_FINDBUILTIN($aDef[$i][0]) = 0 Then
 			Local $id = AM_NEWID("M")
 			IniWriteSection($SAMINI, "M" & $id, "Name=" & $aDef[$i][1] & @LF & "Builtin=" & $aDef[$i][0] & @LF & _
@@ -24438,6 +24872,9 @@ Func AM_APPLYMODE($bUser)
 		Case 10
 			RELOADMODE()
 			If $bUser Then FM_STATUSINFO()
+		Case 11
+			RELOADMODE()
+			If $bUser Then _GUICtrlStatusBar_SetText($SSTATUS, "Dream Pot: mở màn Dreamball Dream Pot Transfer trong game rồi bấm Bắt đầu", 0, 0)
 		Case Else
 			RELOADMODE()
 	EndSwitch
