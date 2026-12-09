@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.06.2",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.06.2/CtdtAuto.exe",
-    "changelog":  "Khắc phục triệt để lỗi bấm nhầm vào tab User Center của MEmu khi ẩn thanh công cụ phải (802x433) và chống nhận nhầm văng game; bổ sung kiểm tra tỷ lệ thu phóng màn hình Windows (Scale) khi kích thước cửa sổ chưa đạt chuẩn.",
+    "version":  "2026.12.09.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.09.1/CtdtAuto.exe",
+    "changelog":  "Hoàn thiện trọn bộ chế độ Daily/Evolve cho bản game V12.8.0: cập nhật tọa độ nút Shop mua vé Skip (x=364), tự tìm và bấm nút >| / X đóng quảng cáo AppLovin/AdMob nhiều chặng, sửa quét sót Ads Transfer & Story x2, tự bấm qua màn Rank Up!, tự force-stop mở lại game khi treo màn hình đen, và sửa lỗi bật Mission Details khi nhận quà Missions + Presents.",
     "required":  false
 }

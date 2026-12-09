@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.06.2)
-#pragma compile(ProductVersion, 2026.12.06.2)
+#pragma compile(FileVersion, 2026.12.09.1)
+#pragma compile(ProductVersion, 2026.12.09.1)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.06.2"
+Global Const $UPDATE_VERSION = "2026.12.09.1"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -20027,7 +20027,7 @@ Func CHECKTREO ( )
 		$FY1 = Random ( 100 , 400 , 1 )
 		$FX2 = Random ( 200 , 400 , 1 )
 		$FY2 = Random ( 100 , 400 , 1 )
-		$FX3 = Random ( 700 , 100 , 1 )
+		$FX3 = Random ( 400 , 700 , 1 )
 		$FY3 = Random ( 100 , 400 , 1 )
 		$FREEZEGO = 1
 		$FC1 = MEMORYREADPIXEL ( $FX1 , $FY1 , $HWND )
@@ -20713,14 +20713,139 @@ EndFunc
 ; 19/11 user chon: thoat quang cao bang Home MEmu + icon game ma van ket o trang cuoi quang cao
 ; (vd "Your Gift Is Ready") -> bam phim BACK cua Android toi da 3 lan (KHONG bam X quang cao).
 ; Tra ve True neu da ve duoc man game (Daily Bonus / man chinh / ket qua Story / ket qua Ads Transfer)
+; 08/12: Kiem tra activity quang cao (AppLovinFullscreenActivity, AdActivity, UnityAds...) con dang che tren game
+Func ADB_ISADOPEN ( )
+	Local $sOut = MEMU_ADBOUT ( "shell dumpsys window windows" )
+	If $sOut = "" Then Return False
+	Local $aL = StringSplit ( StringStripCR ( $sOut ) , @LF )
+	Local $sFocus = ""
+	For $i = 1 To $aL [ 0 ]
+		If StringInStr ( $aL [ $i ] , "mCurrentFocus=" ) Then $sFocus &= $aL [ $i ] & @LF
+	Next
+	If $sFocus = "" Then
+		For $i = 1 To $aL [ 0 ]
+			If StringInStr ( $aL [ $i ] , "mFocusedApp=" ) Then $sFocus &= $aL [ $i ] & @LF
+		Next
+	EndIf
+	If $sFocus = "" Then Return False
+	If StringInStr ( $sFocus , "FirebaseMessagingUnsafeActivity" ) Or StringInStr ( $sFocus , "UnityPlayerActivity" ) Then Return False
+	If StringInStr ( $sFocus , "com.klab.captain283" ) Then Return True
+	If StringInStr ( $sFocus , "applovin" ) Or StringInStr ( $sFocus , "AdActivity" ) Or StringInStr ( $sFocus , "AdUnitActivity" ) Or StringInStr ( $sFocus , "vungle" ) Or StringInStr ( $sFocus , "ironsource" ) Or StringInStr ( $sFocus , "mbridge" ) Then Return True
+	Return False
+EndFunc
+Func AD_PXLUM ( $x , $y )
+	Local $c = Dec ( MEMORYREADPIXEL ( $x , $y , $HWND ) )
+	Local $r = BitAND ( BitShift ( $c , 16 ) , 255 ) , $g = BitAND ( BitShift ( $c , 8 ) , 255 ) , $b = BitAND ( $c , 255 )
+	Return Int ( ( $r + $g + $b ) / 3 )
+EndFunc
+; Tim tam nut nho (>| hoac X) trong vung goc tren cua quang cao (khong bam nham chu ten mien nhu "ralendo.com")
+Func AD_FIND_CORNER_BTN ( $x1 , $x2 , $y1 , $y2 , $bRejectRightText , ByRef $iOutX , ByRef $iOutY )
+	Local $aBg[4] = [ AD_PXLUM ( $x1 , $y1 ) , AD_PXLUM ( $x2 , $y1 ) , AD_PXLUM ( $x1 , $y2 ) , AD_PXLUM ( $x2 , $y2 ) ]
+	; sap xep 4 goc lay trung vi lam mau nen vung tieu de
+	For $i = 0 To 2
+		For $j = $i + 1 To 3
+			If $aBg[$j] < $aBg[$i] Then
+				Local $t = $aBg[$i]
+				$aBg[$i] = $aBg[$j]
+				$aBg[$j] = $t
+			EndIf
+		Next
+	Next
+	Local $iBg = Int ( ( $aBg[1] + $aBg[2] ) / 2 )
+	Local $iCnt = 0 , $iSumX = 0 , $iSumY = 0 , $iMinX = 9999 , $iMaxX = 0 , $iMinY = 9999 , $iMaxY = 0
+	For $y = $y1 + 2 To $y2 - 2 Step 2
+		For $x = $x1 + 2 To $x2 - 2 Step 2
+			If Abs ( AD_PXLUM ( $x , $y ) - $iBg ) >= 65 Then
+				$iCnt += 1
+				$iSumX += $x
+				$iSumY += $y
+				If $x < $iMinX Then $iMinX = $x
+				If $x > $iMaxX Then $iMaxX = $x
+				If $y < $iMinY Then $iMinY = $y
+				If $y > $iMaxY Then $iMaxY = $y
+			EndIf
+		Next
+	Next
+	If $iCnt < 2 Or $iCnt > 120 Then Return False
+	If ( $iMaxX - $iMinX ) > 26 Or ( $iMaxY - $iMinY ) > 26 Then Return False
+	$iOutX = Int ( $iSumX / $iCnt )
+	$iOutY = Int ( $iSumY / $iCnt )
+	; Vung goc trai: tranh nhan nham chu ten mien keo dai sang phai (vd "ralendo.com")
+	If $bRejectRightText Then
+		If Abs ( AD_PXLUM ( $x2 + 4 , $iOutY ) - $iBg ) >= 45 Or Abs ( AD_PXLUM ( $x2 + 12 , $iOutY ) - $iBg ) >= 45 Then Return False
+	EndIf
+	Return True
+EndFunc
+; 08/12: Quang cao kieu AppLovin (nhieu chang >| -> >| -> dem nguoc 5s -> X) khong tu tat khi bam Home -> mo lai game.
+; Chi chay khi ADB xac nhan activity quang cao van dang hien; quet 4 goc thanh tieu de tren cung de tim nut >| / X.
+Func AD_CLOSE_OVERLAY ( )
+	If Not $BRUN Then Return False
+	If Not ADB_ISADOPEN ( ) Then Return True
+	AUTOLOG ( "Quang cao chua tat (AppLovin/Ad) -> tim va bam nut >| / X" )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Đóng quảng cáo bằng nút >| / X..." , 0 , 0 )
+	Local $aZones[6][5] = [ _
+		[ 716 , 756 , 38 , 70 , 0 ] , _   ; goc phai trong (AppLovin stage 2 >| & stage 3 X)
+		[ 758 , 796 , 38 , 70 , 0 ] , _   ; goc phai ngoai (AdMob / Unity / full-width X)
+		[ 48  , 84  , 38 , 70 , 1 ] , _   ; goc trai trong (AppLovin stage 1 doc >|)
+		[ 8   , 46  , 38 , 70 , 1 ] , _   ; goc trai ngoai (full-width trai X)
+		[ 716 , 756 , 68 , 96 , 0 ] , _   ; goc phai trong thap hon
+		[ 758 , 796 , 68 , 96 , 0 ] ]     ; goc phai ngoai thap hon
+	For $iRound = 1 To 8
+		If Not $BRUN Then Return False
+		If EXTRATABS ( ) Then
+			Local $iR , $nT = TABXCOUNT ( $iR )
+			FTIME3 ( )
+			Sleep ( 2000 )
+			$nT = TABXCOUNT ( $iR )
+			If $nT >= 1 Then
+				SENDCLICK ( $iR - 80 + $APOS [ 0 ] , 16 + $APOS [ 1 ] , $APOS )
+				Sleep ( 2000 )
+			EndIf
+		EndIf
+		If Not ADB_ISADOPEN ( ) Then
+			AUTOLOG ( "Da tat quang cao bang nut X -> ve game" )
+			Return True
+		EndIf
+		Local $bClicked = False , $bx = 0 , $by = 0
+		For $z = 0 To 5
+			If AD_FIND_CORNER_BTN ( $aZones[$z][0] , $aZones[$z][1] , $aZones[$z][2] , $aZones[$z][3] , ( $aZones[$z][4] = 1 ) , $bx , $by ) Then
+				AUTOLOG ( "Bam nut dong quang cao (" & $bx & "," & $by & ") [vong " & $iRound & "]" )
+				SENDCLICK ( $bx + $APOS [ 0 ] , $by + $APOS [ 1 ] , $APOS )
+				$bClicked = True
+				ExitLoop
+			EndIf
+		Next
+		If $bClicked Then
+			Sleep ( 2000 )
+			If Not ADB_ISADOPEN ( ) Then
+				AUTOLOG ( "Da tat quang cao bang nut X -> ve game" )
+				Return True
+			EndIf
+			; cho dem nguoc 5s (AppLovin stage 3 hien nut X sau 5s)
+			Sleep ( 4000 )
+		Else
+			; chua hien nut X (dang dem nguoc) -> doi 4s quet lai
+			Sleep ( 4000 )
+		EndIf
+	Next
+	If Not ADB_ISADOPEN ( ) Then
+		AUTOLOG ( "Da tat quang cao bang nut X -> ve game" )
+		Return True
+	EndIf
+	Return False
+EndFunc
 Func AD_GAMEBACK ( )
+	If ADB_ISADOPEN ( ) Then Return False
 	Return DB_ISOPEN ( ) Or ISHOMESCREEN ( ) Or SX_ISCLEAR ( ) Or AT_ISRESULT ( )
 EndFunc
 ; o "Now Loading" goc phai duoi (0x222222) -> game dang tai, khong phai quang cao
+Func ISBLACKSCREEN ( )
+	Return CHECKCOLORT ( 150 , 100 , 0x000000 , 4 ) And CHECKCOLORT ( 400 , 250 , 0x000000 , 4 ) And CHECKCOLORT ( 650 , 150 , 0x000000 , 4 ) And CHECKCOLORT ( 700 , 412 , 0x000000 , 4 ) And CHECKCOLORT ( 100 , 400 , 0x000000 , 4 )
+EndFunc
 Func ISLOADING ( )
 	If CHECKCOLORT ( 605 , 412 , 0x222222 , 8 ) And CHECKCOLORT ( 790 , 412 , 0x222222 , 8 ) And CHECKCOLORT ( 700 , 420 , 0x222222 , 8 ) Then Return True
 	; luc moi tai: man den hoan toan (chua hien o "Now Loading")
-	Return CHECKCOLORT ( 150 , 100 , 0x000000 , 4 ) And CHECKCOLORT ( 400 , 250 , 0x000000 , 4 ) And CHECKCOLORT ( 650 , 150 , 0x000000 , 4 ) And CHECKCOLORT ( 700 , 412 , 0x000000 , 4 ) And CHECKCOLORT ( 100 , 400 , 0x000000 , 4 )
+	Return ISBLACKSCREEN ( )
 EndFunc
 Func AD_BACKOUT ( )
 	If Not $BRUN Then Return False
@@ -20820,17 +20945,45 @@ Func GAMEERRRESTART ( $sWhy = "Game báo lỗi" )
 		FTIME3 ( )
 		Sleep ( 3000 )
 	Next
+	MEMU_ADB ( "shell am force-stop com.klab.captain283.global; am force-stop com.klab.captain283" )
+	Sleep ( 1500 )
 	SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )     ; icon game o man hinh Android
 	Sleep ( 10000 )
 	; 18/11: game tai lai mat 60-90s (man tieu de, qua dang nhap). Truoc day tra ve ngay sau 10s -> ham goi
 	; cho 30-40s khong thay man chinh/Daily Bonus -> tat mo lai game lien tuc, Daily lam khong het.
 	; Cho toi khi ve man chinh (toi da 90s), bam qua man "Touch Screen to Start" / popup bang GOTOHOME.
+	; 08/12: neu Unity treo man den > 45s sau khi mo -> force-stop + mo lai them 1 lan.
 	$BINRESTART = True
-	Local $hW = TimerInit ( )
-	While TimerDiff ( $hW ) < 90000
+	Local $hW = TimerInit ( ) , $hBlack = TimerInit ( ) , $bReForce = False
+	While TimerDiff ( $hW ) < 120000
 		If Not $BRUN Then ExitLoop
 		If ISHOMESCREEN ( ) Or DB_ISOPEN ( ) Then ExitLoop
-		If TABXCOUNT ( $iR ) = 0 Then SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )     ; game chua mo -> bam icon lai
+		If TABXCOUNT ( $iR ) = 0 Or ISANDROIDHOME ( ) Then
+			SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )     ; game chua mo -> bam icon lai
+			$hBlack = TimerInit ( )
+			Sleep ( 5000 )
+			ContinueLoop
+		EndIf
+		If ISBLACKSCREEN ( ) Then
+			If Not $bReForce And TimerDiff ( $hBlack ) > 45000 Then
+				$bReForce = True
+				AUTOLOG ( "Game treo man den > 45s khi khoi dong lai -> force-stop mo lai lan 2" )
+				For $i = 1 To 3
+					If TABXCOUNT ( $iR ) = 0 Then ExitLoop
+					FTIME3 ( )
+					Sleep ( 2000 )
+				Next
+				MEMU_ADB ( "shell am force-stop com.klab.captain283.global; am force-stop com.klab.captain283" )
+				Sleep ( 1500 )
+				SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
+				Sleep ( 10000 )
+				$hW = TimerInit ( )
+				$hBlack = TimerInit ( )
+				ContinueLoop
+			EndIf
+		Else
+			$hBlack = TimerInit ( )
+		EndIf
 		GOTOHOME ( )
 		Sleep ( 2000 )
 	WEnd
@@ -20874,6 +21027,12 @@ Func DIALOGHANDLING ( )
 	; khung xanh duong + nen trang + nut OK xanh la giua -> bam OK (truoc day bi dung tai day)
 	If CHECKCOLORT ( 170 , 152 , 0x4282EE , 25 ) And CHECKCOLORT ( 630 , 152 , 0x4478EB , 25 ) And CHECKCOLORT ( 230 , 222 , 0xFFFFFF , 6 ) And CHECKCOLORT ( 360 , 290 , 0xA6F55A , 30 ) Then
 		SENDCLICK ( 400 + $APOS [ 0 ] , 299 + $APOS [ 1 ] , $APOS )
+		Sleep ( 1000 )
+		Return
+	EndIf
+	; 08/12: Man hinh "Rank Up!" (hieu ung anh sang nhap nhay tren chu lam SX_PLAYROUND khong bam qua)
+	If CHECKCOLORT ( 90 , 210 , 0xFFFFFF , 10 ) And CHECKCOLORT ( 262 , 320 , 0x2469E9 , 20 ) And CHECKCOLORT ( 540 , 320 , 0x2469E9 , 20 ) And CHECKCOLORT ( 400 , 295 , 0x2469E9 , 20 ) Then
+		SENDCLICK ( 760 + $APOS [ 0 ] , 250 + $APOS [ 1 ] , $APOS )
 		Sleep ( 1000 )
 		Return
 	EndIf
@@ -21851,18 +22010,25 @@ Func GIFT_DISMISS ( $sWhat )
 			$iOk = 0
 			ContinueLoop
 		EndIf
+		; 08/12: Popup "Mission Details" (nut Close do 400,367) -> dong ngay de khong chan nut Close Missions
+		If $sWhat = "mis" And CHECKCOLORT ( 360 , 367 , 0xF77152 , 25 ) And CHECKCOLORT ( 440 , 367 , 0xD45F45 , 25 ) And CHECKCOLORT ( 300 , 82 , 0x5286E2 , 25 ) Then
+			SENDCLICK ( 400 + $APOS [ 0 ] , 367 + $APOS [ 1 ] , $APOS )
+			$iOk = 0
+			ContinueLoop
+		EndIf
 		Local $bGrey = False
 		If $sWhat = "mis" And CHECKCOLORT ( 700 , 418 , 0x406520 , 15 ) Then $bGrey = True
 		If $sWhat = "pre" And CHECKCOLORT ( 760 , 415 , 0x406520 , 15 ) Then $bGrey = True
 		If $bGrey Then
 			$iOk += 1
 			If $iOk >= 3 Then Return
-			; loi thoai "You cleared all the missions!" cung lam nut toi -> cham de tat (cham vao danh sach thi vo hai)
-			If $sWhat = "mis" Then SENDCLICK ( 400 + $APOS [ 0 ] , 250 + $APOS [ 1 ] , $APOS )
+			; 08/12: cham vao thanh tieu de (400,48) de tat loi thoai "You cleared all the missions!"
+			; KHONG cham (400,250) vi se bam trung dong nhiem vu mo popup Mission Details!
+			If $sWhat = "mis" Then SENDCLICK ( 400 + $APOS [ 0 ] , 48 + $APOS [ 1 ] , $APOS )
 			ContinueLoop
 		EndIf
 		$iOk = 0
-		If $sWhat = "mis" Then SENDCLICK ( 400 + $APOS [ 0 ] , 250 + $APOS [ 1 ] , $APOS )
+		If $sWhat = "mis" Then SENDCLICK ( 400 + $APOS [ 0 ] , 48 + $APOS [ 1 ] , $APOS )
 	Next
 EndFunc
 ; goi khi het luot (da cay xong): ve man hinh chinh roi nhan qua
@@ -21893,10 +22059,17 @@ Func CLAIMGIFTS ( )
 					GIFT_DISMISS ( "mis" )
 				EndIf
 			EndIf
-			; Close
+			; Close (neu lo mo popup Mission Details thi dong truoc)
+			If CHECKCOLORT ( 360 , 367 , 0xF77152 , 25 ) And CHECKCOLORT ( 440 , 367 , 0xD45F45 , 25 ) And CHECKCOLORT ( 300 , 82 , 0x5286E2 , 25 ) Then
+				SENDCLICK ( 400 + $APOS [ 0 ] , 367 + $APOS [ 1 ] , $APOS )
+				Sleep ( 1000 )
+			EndIf
 			If GIFT_WAIT ( "mis" , 5 ) Then SENDCLICK ( 400 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )
 		EndIf
-		GIFT_WAIT ( "home" , 20 )
+		If Not GIFT_WAIT ( "home" , 15 ) Then
+			SENDCLICK ( 400 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )
+			GIFT_WAIT ( "home" , 10 )
+		EndIf
 	EndIf
 	If Not $BRUN Or Not ISHOMESCREEN ( ) Then Return
 	; ---- Presents ----
@@ -21976,7 +22149,8 @@ Func BUYSKIP ( )
 	If Not $BRUN Or Not ISHOMESCREEN ( ) Then Return
 	IniWrite ( $sIni , "Skip" & $STEXT , "Tries" , $iTry + 1 )
 	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Vào Exchange Shop mua vé Skip" , 0 , 0 )
-	SENDCLICK ( 400 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )     ; Shop
+	; 08/12: V12.8.0 them nut Collections o thanh duoi -> nut Shop doi tu x=400 sang x=364 (x=400 thanh Club)
+	SENDCLICK ( 364 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )     ; Shop
 	Sleep ( 4000 )
 	; Shop Menu tai cham: bam "Exchange Shop" moi 3s toi khi vao duoc (toi da 90s)
 	Local $hT = TimerInit ( ) , $hC = 0
@@ -21990,7 +22164,11 @@ Func BUYSKIP ( )
 		EndIf
 		If NETRETRY ( ) Then ContinueLoop
 		If $hC = 0 Or TimerDiff ( $hC ) > 3000 Then
-			SENDCLICK ( 540 + $APOS [ 0 ] , 170 + $APOS [ 1 ] , $APOS )     ; Exchange Shop
+			If ISHOMESCREEN ( ) Then
+				SENDCLICK ( 364 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )     ; bam lai Shop neu chua vao
+			Else
+				SENDCLICK ( 540 + $APOS [ 0 ] , 170 + $APOS [ 1 ] , $APOS )     ; Exchange Shop
+			EndIf
 			$hC = TimerInit ( )
 		EndIf
 		Sleep ( 500 )
@@ -22057,10 +22235,14 @@ EndFunc
 ; -> chac chan 3 Dreamball (quay thuong) + diem "View ads to get Dreamballs" (10 diem = 1 Dreamball).
 ; Keo bang Daily Bonus xuong cuoi, cac hang (y): rewards 183, slots 227, Ads Transfer 270, hoi nang luong 314,
 ; Story x2 358. Nut con luot mau vang (View Ad 0xDBB64A / Story Mode 0xCBA028), het luot mau xam.
-Func DB_ROWYELLOW ( $y )
-	Local $c = Dec ( MEMORYREADPIXEL ( 570 , $y , $HWND ) )
+Func DB_ISYELLOWPT ( $x , $y )
+	Local $c = Dec ( MEMORYREADPIXEL ( $x , $y , $HWND ) )
 	Local $r = BitAND ( BitShift ( $c , 16 ) , 255 ) , $g = BitAND ( BitShift ( $c , 8 ) , 255 ) , $b = BitAND ( $c , 255 )
 	Return $r > 190 And $g > 140 And $b < 110
+EndFunc
+; 08/12: kiem tra vien tren/duoi cua nut (y-8, y+8) vi (570,270) roi trung chu trang "G" cua "Go to Transfers"
+Func DB_ROWYELLOW ( $y )
+	Return DB_ISYELLOWPT ( 565 , $y - 8 ) Or DB_ISYELLOWPT ( 570 , $y - 8 ) Or DB_ISYELLOWPT ( 565 , $y + 8 ) Or DB_ISYELLOWPT ( 570 , $y )
 EndFunc
 Func DB_SCROLLEND ( )
 	MEMU_ADB ( "shell input swipe 400 307 400 77 600" )
@@ -22084,7 +22266,9 @@ Func DB_WATCHAD ( $y , $sName )
 	Sleep ( 5000 )
 	If EXTRATABS ( ) Then
 		EXTRATAB_FIX ( )
-	ElseIf Not DB_WAITBACK ( 30 ) And Not ISHOMESCREEN ( ) And Not AD_BACKOUT ( ) And Not AM_GOHOME ( 90000 ) Then      ; 18/11: game tai lai sau quang cao co the > 60s
+	EndIf
+	AD_CLOSE_OVERLAY ( )
+	If Not DB_WAITBACK ( 30 ) And Not ISHOMESCREEN ( ) And Not AD_BACKOUT ( ) And Not AM_GOHOME ( 90000 ) Then      ; 18/11: game tai lai sau quang cao co the > 60s
 		GAMEERRRESTART ( "Quảng cáo kẹt" )
 	EndIf
 EndFunc
@@ -22209,7 +22393,9 @@ Func DAILYBONUSADS ( )
 		If EXTRATABS ( ) Then
 			; da tat het tab + mo lai game + cho ve man chinh -> khong kiem tra "ket" ngay (truoc day restart 2 lan lien)
 			EXTRATAB_FIX ( )
-		ElseIf Not DB_WAITBACK ( 30 ) And Not ISHOMESCREEN ( ) And Not AD_BACKOUT ( ) And Not AM_GOHOME ( 90000 ) Then      ; 18/11: game tai lai sau quang cao co the > 60s
+		EndIf
+		AD_CLOSE_OVERLAY ( )
+		If Not DB_WAITBACK ( 30 ) And Not ISHOMESCREEN ( ) And Not AD_BACKOUT ( ) And Not AM_GOHOME ( 90000 ) Then      ; 18/11: game tai lai sau quang cao co the > 60s
 			; quang cao ket trong tab game -> khong ve duoc Daily Bonus / man chinh -> tat het, mo lai game
 			GAMEERRRESTART ( "Quảng cáo kẹt" )
 		EndIf
@@ -22263,6 +22449,7 @@ Func AD_STOPCOMMON ( )
 	SENDCLICK ( 672 + $APOS [ 0 ] , 145 + $APOS [ 1 ] , $APOS )
 	Sleep ( 5000 )
 	If EXTRATABS ( ) Then EXTRATAB_FIX ( )
+	AD_CLOSE_OVERLAY ( )
 	Return True
 EndFunc
 ; chay lenh adb shell, tra ve ket qua (chuoi)
@@ -22425,24 +22612,54 @@ Func SX_PLAYROUND ( )
 			$hAdBack = TimerInit ( )
 		ElseIf $bAd And Not $bAdRestart And TimerDiff ( $hAdBack ) > 45000 And TABFIXOLD ( ) And Not ISHOMESCREEN ( ) Then
 			; 45s sau khi thoat quang cao van chua ve man game (quang cao choi thu ket trong tab game) -> tat het, mo lai game
-			If Not AD_BACKOUT ( ) Then GAMEERRRESTART ( "Quảng cáo kẹt" )
 			$bAdRestart = True
+			If Not AD_BACKOUT ( ) Then
+				GAMEERRRESTART ( "Quảng cáo kẹt" )
+				If ISHOMESCREEN ( ) Then Return 1
+				Return 0
+			EndIf
 		ElseIf SX_ISCLEAR ( ) Then
-			If SX_IS2X ( ) And Not $bAd Then
-				SENDCLICK ( 675 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )  ; 2x Rewards
-				Sleep ( 2000 )
-				If Not SX_IS2XCONFIRM ( ) And SX_ISCLEAR ( ) Then
-					; khong hien hop xac nhan = het luot 2x
+			If Not $bAd Then
+				; 08/12: cho nut "2x Rewards" hien/sang het hieu ung (toi da 4s), tranh bam som roi tuong het luot
+				Local $bHas2x = False
+				For $w = 1 To 8
+					If SX_IS2X ( ) Then
+						$bHas2x = True
+						ExitLoop
+					EndIf
+					If Not $BRUN Or Not SX_ISCLEAR ( ) Then ExitLoop
+					Sleep ( 500 )
+				Next
+				If $bHas2x Then
+					; bam "2x Rewards" toi da 3 lan, moi lan cho hop xac nhan toi da 4s
+					Local $bConfirm = False
+					For $try2x = 1 To 3
+						SENDCLICK ( 675 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )  ; 2x Rewards
+						For $w = 1 To 8
+							Sleep ( 500 )
+							If Not $BRUN Then Return 0
+							If SX_IS2XCONFIRM ( ) Or Not SX_ISCLEAR ( ) Then
+								$bConfirm = True
+								ExitLoop 2
+							EndIf
+						Next
+					Next
+					If $bConfirm Then ContinueLoop
+					; da bam 3 lan van khong hien hop xac nhan = het luot 2x
 					SENDCLICK ( 445 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )
 					Sleep ( 3000 )
 					Return 2
 				EndIf
-			Else
-				SENDCLICK ( 445 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )  ; Go to Scenario List
-				Sleep ( 3000 )
-				If $bAd Then Return 1
-				Return 2
 			EndIf
+			Local $bStill2x = $bAd And SX_IS2X ( )
+			SENDCLICK ( 445 + $APOS [ 0 ] , 408 + $APOS [ 1 ] , $APOS )  ; Go to Scenario List
+			Sleep ( 3000 )
+			If $bStill2x Then
+				AUTOLOG ( "Story x2: ve Clear Rewards nhung nut 2x van sang -> chua tinh luot" )
+				Return 0
+			EndIf
+			If $bAd Then Return 1
+			Return 2
 		ElseIf SX_ISFRIEND ( ) Then
 			SENDCLICK ( 330 + $APOS [ 0 ] , 150 + $APOS [ 1 ] , $APOS )      ; ban dau tien
 			Sleep ( 3000 )
@@ -22453,6 +22670,12 @@ Func SX_PLAYROUND ( )
 			SENDCLICK ( 642 + $APOS [ 0 ] , 378 + $APOS [ 1 ] , $APOS )      ; Play Match (bam lai)
 			Sleep ( 4000 )
 		ElseIf $bAd Then
+			; 08/12: neu quang cao (AppLovin/Ad) van chua tat -> dong bang nut X, KHONG cham (470,300) de khoi mo Chrome
+			If ADB_ISADOPEN ( ) Then
+				AD_CLOSE_OVERLAY ( )
+				$hAdBack = TimerInit ( )
+				ContinueLoop
+			EndIf
 			; sau quang cao: "Rewards Earned" (phao giay bay lien tuc) -> cham ngay chu "Earned" moi 3s
 			SENDCLICK ( 470 + $APOS [ 0 ] , 300 + $APOS [ 1 ] , $APOS )
 			Sleep ( 2300 )
@@ -23567,9 +23790,12 @@ EndFunc
 Func AT_ISBANNER ( )      ; man "Rewarded Ads Transfer" luc moi vao (nut Ad Transfer goc phai)
 	Return CHECKCOLORT ( 610 , 340 , 0xA1DDFF , 25 ) And CHECKCOLORT ( 660 , 335 , 0xCEF5FD , 25 )
 EndFunc
+Func AT_ISMAXED ( )       ; man ket qua het luot (nut xam "Max number of ads viewed")
+	Return CHECKCOLORT ( 330 , 375 , 0x3A5564 , 20 ) And CHECKCOLORT ( 335 , 390 , 0x000D24 , 15 ) And CHECKCOLORT ( 400 , 362 , 0x5F5F5F , 20 )
+EndFunc
 Func AT_ISRESULT ( )      ; man ket qua sau khi quay (nut Ad Transfer giua duoi; het luot thi nut xam "Max number of ads viewed")
 	If CHECKCOLORT ( 330 , 375 , 0x93D9FF , 25 ) And CHECKCOLORT ( 335 , 390 , 0x00225E , 25 ) Then Return True
-	Return CHECKCOLORT ( 330 , 375 , 0x3A5564 , 20 ) And CHECKCOLORT ( 335 , 390 , 0x000D24 , 15 ) And CHECKCOLORT ( 400 , 362 , 0x5F5F5F , 20 )
+	Return AT_ISMAXED ( )
 EndFunc
 Func AT_ISCONFIRM ( )     ; "Watch an ad to spin." Cancel / Perform Transfer
 	Return CHECKCOLORT ( 425 , 306 , 0xA9F75D , 25 ) And CHECKCOLORT ( 265 , 306 , 0xF87A5B , 25 ) And CHECKCOLORT ( 180 , 135 , 0x3C75D8 , 25 )
@@ -23614,27 +23840,46 @@ Func ADTRANSFER ( )
 		Sleep ( 500 )
 	WEnd
 	Sleep ( 1000 )
+	Local $iSpins = 0 , $bMaxed = False
 	For $n = 1 To 3
 		If Not $BRUN Then Return
+		If AT_ISMAXED ( ) Then
+			$bMaxed = True
+			ExitLoop
+		EndIf
 		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Ads Transfer " & $n , 0 , 0 )
 		AUTOLOG ( "Ads Transfer " & $n )
-		If AT_ISBANNER ( ) Then
-			SENDCLICK ( 630 + $APOS [ 0 ] , 350 + $APOS [ 1 ] , $APOS )
-		Else
-			SENDCLICK ( 400 + $APOS [ 0 ] , 385 + $APOS [ 1 ] , $APOS )
-		EndIf
-		; hop "Watch an ad to spin" -> Perform Transfer (khong hien = het luot)
+		; 08/12: bam lai toi da 3 lan (tranh click som luc man ket qua chua tai xong)
 		Local $bOk = False
-		For $w = 1 To 10
-			Sleep ( 500 )
-			If AT_ISCONFIRM ( ) Then
-				$bOk = True
+		For $tryAt = 1 To 3
+			If Not $BRUN Then Return
+			If AT_ISMAXED ( ) Then
+				$bMaxed = True
 				ExitLoop
 			EndIf
+			If AT_ISBANNER ( ) Then
+				SENDCLICK ( 630 + $APOS [ 0 ] , 350 + $APOS [ 1 ] , $APOS )
+			Else
+				SENDCLICK ( 400 + $APOS [ 0 ] , 385 + $APOS [ 1 ] , $APOS )
+			EndIf
+			; hop "Watch an ad to spin" -> Perform Transfer (khong hien = het luot hoac click chua an)
+			For $w = 1 To 10
+				Sleep ( 500 )
+				If Not $BRUN Then Return
+				If AT_ISCONFIRM ( ) Then
+					$bOk = True
+					ExitLoop 2
+				EndIf
+				If AT_ISMAXED ( ) Then
+					$bMaxed = True
+					ExitLoop 2
+				EndIf
+			Next
 		Next
 		If Not $bOk Then ExitLoop
 		SENDCLICK ( 483 + $APOS [ 0 ] , 318 + $APOS [ 1 ] , $APOS )
 		If Not AD_STOPCOMMON ( ) Then Return
+		$iSpins += 1
 		; Rewards Earned -> SHOOT (vuot bong qua ADB) -> Skip -> man ket qua
 		Local $hR = TimerInit ( ) , $bShot = False
 		While TimerDiff ( $hR ) < 60000
@@ -23653,6 +23898,7 @@ Func ADTRANSFER ( )
 				SENDCLICK ( 690 + $APOS [ 0 ] , 410 + $APOS [ 1 ] , $APOS )
 				Sleep ( 2000 )
 			ElseIf AT_ISRESULT ( ) And $bShot Then
+				Sleep ( 1500 )
 				ExitLoop
 			Else
 				; Rewards Earned: cham vao cuoi chu "Earned" (555,300) - nam ngoai the cau thu (the o x 293-515)
@@ -23660,9 +23906,13 @@ Func ADTRANSFER ( )
 				Sleep ( 2500 )
 			EndIf
 		WEnd
+		If AT_ISMAXED ( ) Then
+			$bMaxed = True
+			ExitLoop
+		EndIf
 		Sleep ( 1000 )
 	Next
-	IniWrite ( $sIni , "AdTransfer" & $STEXT , "Date" , $sToday )
+	If $bMaxed Or $iSpins >= 3 Then IniWrite ( $sIni , "AdTransfer" & $STEXT , "Date" , $sToday )
 	SENDCLICK ( 143 + $APOS [ 0 ] , 413 + $APOS [ 1 ] , $APOS )     ; Home
 	GIFT_WAIT ( "home" , 30 )
 EndFunc
