@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.09.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.09.1/CtdtAuto.exe",
-    "changelog":  "Hoàn thiện trọn bộ chế độ Daily/Evolve cho bản game V12.8.0: cập nhật tọa độ nút Shop mua vé Skip (x=364), tự tìm và bấm nút >| / X đóng quảng cáo AppLovin/AdMob nhiều chặng, sửa quét sót Ads Transfer & Story x2, tự bấm qua màn Rank Up!, tự force-stop mở lại game khi treo màn hình đen, và sửa lỗi bật Mission Details khi nhận quà Missions + Presents.",
+    "version":  "2026.12.10.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.10.1/CtdtAuto.exe",
+    "changelog":  "Sửa lỗi tự bấm giảm tốc độ trận xuống x1 khi đá các trận trong MAP (Daily, Story x2, Event, Farm 1 Map): chặn bấm nhầm nút tốc độ trên cutscene và nút Auto, đồng thời tự động phát hiện trận đang ở x1 (>) để bật lại tốc độ nhanh x2 (>>).",
     "required":  false
 }

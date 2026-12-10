@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.09.1)
-#pragma compile(ProductVersion, 2026.12.09.1)
+#pragma compile(FileVersion, 2026.12.10.1)
+#pragma compile(ProductVersion, 2026.12.10.1)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.09.1"
+Global Const $UPDATE_VERSION = "2026.12.10.1"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -21436,6 +21436,7 @@ EndFunc
 Func GOTOHOME ( )
 	Local $TMP , $TMP1 , $TMP2 , $TMP3
 	DIALOGHANDLING ( )
+	MATCH_ENSURE_FAST ( )
 	GIFTS ( )
 	If ( CHECKCOLOR ( 246 , 160 , 4871002 ) And CHECKCOLOR ( 555 , 159 , 7371136 ) ) Or ( CHECKCOLOR ( 262 , 160 , 4018029 ) And CHECKCOLOR ( 538 , 159 , 7766150 ) ) Then
 		If CLICKPIXEL ( 539 , 288 , 8505920 , $APOS ) Then Sleep ( 1000 )
@@ -22680,6 +22681,8 @@ Func SX_PLAYROUND ( )
 			SENDCLICK ( 470 + $APOS [ 0 ] , 300 + $APOS [ 1 ] , $APOS )
 			Sleep ( 2300 )
 		Else
+			; 10/12: neu tran Story x2 bi o toc do x1 (">") -> tu bam bat lai x2 (">>") de khong bi cham / qua gio 600s
+			If MATCH_ENSURE_FAST ( ) Then ContinueLoop
 			; man "Tap Screen" (Scenario Clear / diem / Rewards Earned): dung yen > 5s thi cham cho trong ben phai
 			; (trong tran man hinh luon chuyen dong nen khong cham -> khong tat High-Speed)
 			Local $s = MEMORYREADPIXEL ( 100 , 100 , $HWND ) & MEMORYREADPIXEL ( 400 , 200 , $HWND ) & MEMORYREADPIXEL ( 700 , 300 , $HWND ) & MEMORYREADPIXEL ( 250 , 380 , $HWND )
@@ -24103,21 +24106,52 @@ Func CLICKHOME ( $TI = 100 )
 	If CLICKPIXEL ( 142 , 337 , 15441952 , $APOS ) Then Sleep ( $TI )
 	If CLICKPIXEL ( 119 , 333 , 7288078 , $APOS ) Then Sleep ( $TI )
 EndFunc
+; 10/12: Dang trong tran (san bong hoac cutscene) ma toc do dang o x1 (1 mui ten ">": 2 ben nut deu vang #FFDD33,
+; giua khong vang) -> bam 1 lan de bat lai toc do nhanh x2 (">>"). Khong bao gio bam khi dang la ">>".
+Func MATCH_ENSURE_FAST ( )
+	Static $hFastLast = 0
+	If $hFastLast <> 0 And TimerDiff ( $hFastLast ) < 3000 Then Return False
+	; Truong hop 1: man san bong (nut Auto o x=687..758, nut toc do o x=762..795)
+	If ( CHECKCOLORT ( 745 , 411 , 0xFFDD33 , 20 ) Or CHECKCOLORT ( 698 , 411 , 0xFFDD2F , 20 ) ) _
+		And CHECKCOLORT ( 764 , 411 , 0xFAFFFF , 25 ) _
+		And CHECKCOLORT ( 768 , 411 , 0xFFDD33 , 25 ) And CHECKCOLORT ( 770 , 411 , 0xFFDD33 , 25 ) _
+		And CHECKCOLORT ( 788 , 411 , 0xFFDD33 , 25 ) And CHECKCOLORT ( 790 , 411 , 0xFFDD33 , 25 ) _
+		And Not CHECKCOLORT ( 778 , 411 , 0xFFDD33 , 35 ) Then
+		$hFastLast = TimerInit ( )
+		SENDCLICK ( 778 + $APOS [ 0 ] , 411 + $APOS [ 1 ] , $APOS )
+		AUTOLOG ( "Tran dang o toc do x1 (san bong) -> bam bat lai toc do nhanh x2 (>>)" )
+		Sleep ( 800 )
+		Return True
+	EndIf
+	; Truong hop 2: man cutscene trong tran (nut Auto o x=643..715, nut toc do o x=719..749)
+	If CHECKCOLORT ( 668 , 405 , 0xFFDD33 , 20 ) And CHECKCOLORT ( 698 , 411 , 0xFFDD2F , 20 ) _
+		And CHECKCOLORT ( 719 , 411 , 0xF5FAFA , 25 ) _
+		And CHECKCOLORT ( 723 , 411 , 0xFFDD33 , 25 ) And CHECKCOLORT ( 725 , 411 , 0xFFDD33 , 25 ) _
+		And CHECKCOLORT ( 743 , 411 , 0xFFDD33 , 25 ) And CHECKCOLORT ( 745 , 411 , 0xFFDD33 , 25 ) _
+		And Not CHECKCOLORT ( 733 , 411 , 0xFFDD33 , 35 ) Then
+		$hFastLast = TimerInit ( )
+		SENDCLICK ( 733 + $APOS [ 0 ] , 411 + $APOS [ 1 ] , $APOS )
+		AUTOLOG ( "Tran dang o toc do x1 (cutscene) -> bam bat lai toc do nhanh x2 (>>)" )
+		Sleep ( 800 )
+		Return True
+	EndIf
+	Return False
+EndFunc
 Func PREPAREMATCH ( )
 	If $BADS = 1 And $IMODE <> 9 Then      ; 18/11: che do Daily xem quang cao o buoc 3 + quet cuoi, khong xem xen luc da tran
 		VIEWAD ( )
 	EndIf
+	MATCH_ENSURE_FAST ( )
 	If CHECKCOLOR ( 371 , 146 , 3360095 ) And CHECKCOLOR ( 430 , 158 , 3358543 ) Then
 		CLICKPIXEL ( 444 , 297 , 8505920 , $APOS )
 	EndIf
 	If CLICKPIXEL ( 90 , 130 , 14730027 , $APOS ) Then Sleep ( 500 )
 	If CLICKPIXEL ( 530 , 180 , 15658751 , $APOS ) Then Sleep ( 500 )
-	If CHECKCOLOR ( 437 , 406 , 1809125 ) Or CHECKCOLOR ( 656 , 401 , 8686738 ) Or CHECKCOLOR ( 715 , 410 , 16308274 ) Then
+	; 10/12: bo CLICKPIXEL(698,411,16767788) vi (698,411) trung mau vang #FFDD2F cua nut Auto dang bat -> bam nham tat Auto
+	If CHECKCOLOR ( 437 , 406 , 1809125 ) Or CHECKCOLOR ( 656 , 401 , 8686738 ) Then
 		CLICKPIXEL ( 437 , 406 , 1809125 , $APOS )
 		Sleep ( 200 )
 		CLICKPIXEL ( 668 , 405 , 8358037 , $APOS )
-		Sleep ( 200 )
-		CLICKPIXEL ( 698 , 411 , 16767788 , $APOS )
 		Sleep ( 200 )
 	EndIf
 	If CHECKCOLOR ( 257 , 104 , 1193076 ) And CHECKCOLOR ( 492 , 118 , 1192808 ) Then
@@ -24151,7 +24185,11 @@ Func PREPAREMATCH ( )
 	CLICKPIXEL ( 390 , 203 , 16770901 , $APOS )
 	CLICKPIXEL ( 386 , 235 , 15246336 , $APOS )
 	If CLICKPIXEL ( 65 , 81 , 2245836 , $APOS ) Then Sleep ( 1000 )
-	CLICKPIXEL ( 726 , 413 , 16768045 , $APOS )
+	; 10/12: (726,413) mau 0xFFDC2D trung khit nut toc do >> / > khi dang cutscene trong tran (lam bam nham ve x1!).
+	; Chi bam khi KHONG co nut Auto vang o (668,405) va (715,410) cung la nen nut Skip vang lien mach.
+	If CHECKCOLORT ( 715 , 410 , 0xFFDC2D , 25 ) And Not CHECKCOLORT ( 668 , 405 , 0xFFDD33 , 25 ) Then
+		CLICKPIXEL ( 726 , 413 , 16768045 , $APOS )
+	EndIf
 	If CHECKCOLOR ( 74 , 403 , 16152408 ) And CHECKCOLOR ( 352 , 405 , 10744407 ) Then
 		CLICKPIXEL ( 344 , 401 , 8505920 , $APOS )
 	EndIf
