@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.10.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.10.1/CtdtAuto.exe",
-    "changelog":  "Sửa lỗi tự bấm giảm tốc độ trận xuống x1 khi đá các trận trong MAP (Daily, Story x2, Event, Farm 1 Map): chặn bấm nhầm nút tốc độ trên cutscene và nút Auto, đồng thời tự động phát hiện trận đang ở x1 (>) để bật lại tốc độ nhanh x2 (>>).",
+    "version":  "2026.12.18.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.18.1/CtdtAuto.exe",
+    "changelog":  "Sửa lỗi hiển thị mất trắng 6 nút điều khiển trên thanh thu gọn khi chạy trên máy khác (đổi màn hình/DPI/Scale/RDP): chuyển MOVE_CTRL sang GUICtrlSetPos kèm khởi tạo đúng tọa độ nút và vẽ lại đồng bộ khi thu gọn/mở rộng.",
     "required":  false
 }

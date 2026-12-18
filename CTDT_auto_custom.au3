@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.10.1)
-#pragma compile(ProductVersion, 2026.12.10.1)
+#pragma compile(FileVersion, 2026.12.18.1)
+#pragma compile(ProductVersion, 2026.12.18.1)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.10.1"
+Global Const $UPDATE_VERSION = "2026.12.18.1"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -18728,12 +18728,12 @@ $RRESTART = UI_CHECK("Tiếp tục trận", 418, 246, 150, "rRestartClick", True
 Global $uiLastSetting = UI_BLOCK(0, 276, $UI_MAIN_W, 1, $UI_LINE)
 
 ; The same six actions stay available when the console is docked in compact view.
-Global $BSTART = UI_BUTTON("Bắt đầu", 0, 0, 1, 1, "BSTARTCLICKUI", True)
-Global $BASSIGN = UI_BUTTON("Gán cửa sổ", 0, 0, 1, 1, "bAssignClick")
-Global $BRESIZE = UI_BUTTON("Chỉnh kích thước", 0, 0, 1, 1, "bResizeClick")
-Global $BCUSTOMBTN = UI_BUTTON("Click tùy chỉnh", 0, 0, 1, 1, "BCUSTOMCLICKOPEN")
-Global $BTOGGLE = UI_BUTTON("Thu gọn", 0, 0, 1, 1, "BTOGGLECLICK")
-Global $BEXIT = UI_BUTTON("Thoát", 0, 0, 1, 1, "bExitClick")
+Global $BSTART = UI_BUTTON("Bắt đầu", 8, 284, 92, 30, "BSTARTCLICKUI", True)
+Global $BASSIGN = UI_BUTTON("Gán cửa sổ", 106, 284, 92, 30, "bAssignClick")
+Global $BRESIZE = UI_BUTTON("Chỉnh kích thước", 204, 284, 118, 30, "bResizeClick")
+Global $BCUSTOMBTN = UI_BUTTON("Click tùy chỉnh", 328, 284, 114, 30, "BCUSTOMCLICKOPEN")
+Global $BTOGGLE = UI_BUTTON("Thu gọn", 448, 284, 96, 30, "BTOGGLECLICK")
+Global $BEXIT = UI_BUTTON("Thoát", 550, 284, 90, 30, "bExitClick")
 UI_TOOLBAR(False)
 Opt("GUIResizeMode", $GUI_DOCKALL)
 
@@ -19768,6 +19768,7 @@ Func UI_TRACK_WINDOW()
             $position[2] <> $uiDockRect[2] Or $position[3] <> $uiDockRect[3] Then DOCK_TO_GAME($position)
     If $uiDockHidden Then
         _WinAPI_ShowWindow($MAINFORM, @SW_SHOWNOACTIVATE)
+        _WinAPI_RedrawWindow($MAINFORM, 0, 0, BitOR($RDW_INVALIDATE, $RDW_ERASE, $RDW_ALLCHILDREN, $RDW_UPDATENOW))
         $uiDockHidden = False
     EndIf
 
@@ -26718,11 +26719,14 @@ Func VD_MOVETOWINDOW($hMine, $hTarget)
 	$o.MoveWindowToDesktop($hMine, DllStructGetPtr($t))
 EndFunc
 
-; Di chuyen control bang toa do client TUYET DOI.
-; Khong dung GUICtrlSetPos vi ham do phu thuoc Opt("GUICoordMode"),
-; ma ban goc co UDF thay doi tuy chon nay -> toa do bi dien giai sai.
+; Di chuyen control bang GUICtrlSetPos voi GUICoordMode=1 (tuyet doi) de cap nhat ca bang
+; layout noi bo cua AutoIt. Dung ControlMove se khong cap nhat rect noi bo -> khi co WM_SIZE
+; (doi DPI, chuyen man hinh, RDP, WinMove...) AutoIt keo nut ve toa do khoi tao (mat nut).
 Func MOVE_CTRL($idCtrl, $x, $y, $w, $h)
-	ControlMove($MAINFORM, "", GUICtrlGetHandle($idCtrl), $x, $y, $w, $h)
+	Local $iOldCoord = Opt("GUICoordMode", 1)
+	GUICtrlSetPos($idCtrl, $x, $y, $w, $h)
+	Opt("GUICoordMode", $iOldCoord)
+	GUICtrlSetState($idCtrl, $GUI_SHOW)
 EndFunc
 ; Dat kich thuoc VUNG CLIENT (WinMove dat kich thuoc cua so NGOAI,
 ; nen phai bu them phan vien + thanh tieu de, neu khong form se co dan lai
@@ -26890,8 +26894,8 @@ Func SET_COLLAPSED($bOn)
     GUICtrlSetData($BTOGGLE, ($bOn ? "Mở rộng" : "Thu gọn"))
     UI_STATUS_LAYOUT()
     _SendMessage($MAINFORM, $WM_SETREDRAW, True)
-    _WinAPI_RedrawWindow($MAINFORM, 0, 0, BitOR($RDW_INVALIDATE, $RDW_ERASE, $RDW_ALLCHILDREN))
     DOCK_TO_GAME()
+    _WinAPI_RedrawWindow($MAINFORM, 0, 0, BitOR($RDW_INVALIDATE, $RDW_ERASE, $RDW_ALLCHILDREN, $RDW_UPDATENOW, $RDW_FRAME))
     $uiChangingLayout = False
 EndFunc
 
