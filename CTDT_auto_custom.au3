@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.18.1)
-#pragma compile(ProductVersion, 2026.12.18.1)
+#pragma compile(FileVersion, 2026.12.18.2)
+#pragma compile(ProductVersion, 2026.12.18.2)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.18.1"
+Global Const $UPDATE_VERSION = "2026.12.18.2"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
@@ -22725,7 +22725,8 @@ Func EVN_ISLIST ( )
 	Return EVN_ISSPECIAL ( )      ; Special Scenario
 EndFunc
 Func EVN_ISSPECIAL ( )
-	Return CHECKCOLORT ( 80 , 352 , 0x3B65EE , 20 ) And CHECKCOLORT ( 250 , 380 , 0x386EEB , 20 ) And CHECKCOLORT ( 100 , 355 , 0x1A6EFA , 20 )
+	; nut xanh duong "Achievement Reward" co hieu ung sang quet qua -> dung nguong rong (45) + diem day xanh (80,380)
+	Return CHECKCOLORT ( 80 , 352 , 0x3562EE , 45 ) And CHECKCOLORT ( 250 , 380 , 0x3E72EC , 45 ) And CHECKCOLORT ( 100 , 355 , 0x2B6CF4 , 45 ) And CHECKCOLORT ( 80 , 380 , 0x2476FF , 45 )
 EndFunc
 Func EVN_PX ( $hDC , $x , $y )      ; tra ve 0xRRGGBB
 	Local $a = DllCall ( "gdi32.dll" , "int" , "GetPixel" , "handle" , $hDC , "int" , $x , "int" , $y )
@@ -22756,14 +22757,14 @@ Func EVN_SCAN ( $bAll = False )
 	Local $y = 88
 	While $y <= $iMaxT      ; hang cuoi danh sach (cuon het) co o xanh o y ~395
 		If EVN_ISBLUE ( EVN_PX ( $hDC , 412 , $y ) ) And Not EVN_ISBLUE ( EVN_PX ( $hDC , 412 , $y - 1 ) ) And EVN_ISBLUE ( EVN_PX ( $hDC , 412 , $y + 3 ) ) And EVN_ISBLUE ( EVN_PX ( $hDC , 470 , $y + 3 ) ) Then
-			; da thang: dau tich xanh tren o cau vong ben phai (>= 2 diem xanh)
+			; da thang: dau tich xanh tren o cau vong ben phai (luoi 5x5: chua thang <=1, da thang >=12)
 			Local $iG = 0
-			If EVN_ISGREEN ( EVN_PX ( $hDC , 705 , $y + 1 ) ) Then $iG += 1
-			If EVN_ISGREEN ( EVN_PX ( $hDC , 705 , $y + 5 ) ) Then $iG += 1
-			If EVN_ISGREEN ( EVN_PX ( $hDC , 710 , $y + 5 ) ) Then $iG += 1
-			If EVN_ISGREEN ( EVN_PX ( $hDC , 695 , $y + 10 ) ) Then $iG += 1
-			If EVN_ISGREEN ( EVN_PX ( $hDC , 715 , $y + 10 ) ) Then $iG += 1
-			If $bAll Or $iG < 2 Then $s &= $y & ","
+			For $gx = 693 To 717 Step 6
+				For $gdy = 3 To 27 Step 6
+					If EVN_ISGREEN ( EVN_PX ( $hDC , $gx , $y + $gdy ) ) Then $iG += 1
+				Next
+			Next
+			If $bAll Or $iG < 4 Then $s &= $y & ","
 			$y += 60
 		Else
 			$y += 1

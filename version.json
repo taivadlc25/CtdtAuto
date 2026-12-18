@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.18.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.18.1/CtdtAuto.exe",
-    "changelog":  "Sửa lỗi hiển thị mất trắng 6 nút điều khiển trên thanh thu gọn khi chạy trên máy khác (đổi màn hình/DPI/Scale/RDP): chuyển MOVE_CTRL sang GUICtrlSetPos kèm khởi tạo đúng tọa độ nút và vẽ lại đồng bộ khi thu gọn/mở rộng.",
+    "version":  "2026.12.18.2",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.18.2/CtdtAuto.exe",
+    "changelog":  "Sửa lỗi đứng hình chế độ Events tại màn Special Scenario: cập nhật nhận diện nút Achievement Reward (chịu hiệu ứng ánh sáng quét) và nâng cấp quét dấu tích xanh Complete! sang lưới 5x5 để không nhận nhầm map đã clear.",
     "required":  false
 }
