@@ -18630,6 +18630,7 @@ Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPAC
 Global Const $UPDATE_VERSION = "2026.12.18.2"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
+Global $updateAskForm = 0, $updateAskVer = "", $updateAskUrl = "", $updateAskSkip = 0, $updateDeclined = ""
 Global $updateForm = 0, $updateStatusLabel = 0, $updateRendered = "", $updateError = "", $updateManualStart = 0
 Global $HGUIDEFORM = 0, $LGUIDEMENU = 0, $LGUIDETITLE = 0, $EGUIDEBODY = 0
 Global $SAMINI = @ScriptDir & "\auto_modes.ini", $AMMAINIDS[1] = [0], $AMCURMODE = 0, $HAMFORM = 0
@@ -18932,13 +18933,16 @@ Global $HEVNWAIT = 0                     ; Event: luc quet het danh sach khong c
 Global $FMFPC = "" , $FMFPO = "" , $FMLOADED = "" , $IFMRUN = 0 , $IFMMISS = 0
 Global $HFMHOME = 0 , $HFMPLAY = 0 , $SFMSIG = "" , $HFMSTATIC = 0 , $IFMROUTE = 0
 ; Dream Pot (che do 11): so lan Perform Transfer lan chay nay, dang cho bang xac nhan sau khi bam nut (moc + nut nao), x10 khong con dung duoc
+Global $SNXSKIP = "" , $SNXLAST = ""      ; Story/NextDream: chuong bo qua trong lan chay nay, chuong vua vao
 Global $IDPRUN = 0 , $HDPPEND = 0 , $SDPPEND = "" , $BDPNO10 = False , $HDPHOME = 0
 Global $BINRESTART = False                ; GAMEERRRESTART dang cho game tai lai (chong goi long nhau)
 Global $HTABFIX = 0 , $ITABFIX = 0 , $HTABFIXLAST = 0        ; EXTRATAB_FIX: so lan dong rieng tab Chrome trong 3 phut + lan dong gan nhat
 ; tham so dong lenh /win=<ten cua so MEmu>, vd: CTDT_auto_custom.exe /win=(1)
-Global $SWANTWIN = ""
+Global $SWANTWIN = "" , $BWANTNEXT = False
 For $iArg = 1 To $CmdLine[0]
 	If StringLeft ( $CmdLine[$iArg] , 5 ) = "/win=" Then $SWANTWIN = StringMid ( $CmdLine[$iArg] , 6 )
+	; /next : tich san o Next Dream (dung voi /mode=5)
+	If $CmdLine[$iArg] = "/next" Then $BWANTNEXT = True
 	; /mode=N : chon san che do goc N (1 Cup, 2 Training, 3 World Challenge, 4 Events, 5 Story, 6 League, 7 Raid, 8 Rank, 9 Daily, 10 Farm 1 Map, 11 Dream Pot)
 	If StringLeft ( $CmdLine[$iArg] , 6 ) = "/mode=" Then
 		Local $iWantMode = AM_FINDBUILTIN ( Number ( StringMid ( $CmdLine[$iArg] , 7 ) ) )
@@ -18948,6 +18952,10 @@ For $iArg = 1 To $CmdLine[0]
 		EndIf
 	EndIf
 Next
+If $BWANTNEXT And $IMODE = 5 Then
+	GUICtrlSetState ( $RNEXT , $GUI_CHECKED )
+	RELOADMODE ( )
+EndIf
 Global $SMEMUC = "" , $IMEMUIDX = - 1 , $HMEMUIDXWIN = 0   ; MEMU_ADB: duong dan memuc.exe + so thu tu may MEmu
 Global $ASKIPSLOT[6][2] = [ [ 312 , 150 ] , [ 540 , 150 ] , [ 312 , 253 ] , [ 540 , 253 ] , [ 312 , 355 ] , [ 540 , 355 ] ]   ; BUYSKIP: tam icon 6 o hang
 Global $BCOLLAPSED = False, $uiChangingLayout = False
@@ -19285,6 +19293,8 @@ Func BSTARTCLICK ( $bSilent = False )
 	$HFMHOME = 0
 	$IFMROUTE = 0
 	$IDPRUN = 0
+	$SNXSKIP = ""
+	$SNXLAST = ""
 	$HDPPEND = 0
 	$BDPNO10 = False
 	$HDPHOME = 0
@@ -20395,43 +20405,114 @@ Func UPDATE_CHECK_GITHUB($bSilent = True)
         Return False
     EndIf
 
-    Local $msg = "Đã có phiên bản mới: v" & $sRemoteVer & " (bản hiện tại: v" & $UPDATE_VERSION & ")" & @CRLF & @CRLF & _
-                 "Nội dung cập nhật:" & @CRLF & $sLog & @CRLF & @CRLF & _
-                 "Ứng dụng sẽ tự động tải và khởi động lại bản mới trong 10 giây." & @CRLF & _
-                 "Nhấn [Yes] để cập nhật ngay, [No] để bỏ qua."
+    ; Tu kiem tra (luc mo app / moi 6 gio): da chon "Khong" trong lan mo nay, hoac danh dau khong hoi lai ban nay -> im lang
+    If $bSilent Then
+        If $updateDeclined = $sRemoteVer Then Return False
+        If IniRead(UPDATE_INI(), "Update", "SkipVersion", "") = $sRemoteVer Then Return False
+    EndIf
+    UPDATE_ASK($sRemoteVer, $sDownloadUrl, $sLog)
+    Return True
+EndFunc
 
-    Local $ans = MsgBox(BitOR(4, 64, 262144), "Cập nhật CtdtAuto", $msg, 10, $MAINFORM)
-    If $ans = 7 Then Return False
+Func UPDATE_INI()
+    Return @ScriptDir & "\.ctdt-update\update.ini"
+EndFunc
 
+; 23/12: hoi nguoi dung co muon cap nhat khong. KHONG tu cap nhat khi het gio (truoc day MsgBox 10s het gio la cap nhat luon).
+; Cua so khong chan: auto van chay ban hien tai trong luc cho, chi cap nhat khi bam "Cap nhat ngay".
+Func UPDATE_ASK($sVer, $sUrl, $sLog)
+    If $updateAskForm And WinExists($updateAskForm) Then
+        If $updateAskVer = $sVer Then
+            WinActivate($updateAskForm)
+            Return
+        EndIf
+        GUIDelete($updateAskForm)
+    EndIf
+    $updateAskVer = $sVer
+    $updateAskUrl = $sUrl
+    Local $hPrev = GUISwitch($MAINFORM)
+    $updateAskForm = GUICreate("Cập nhật CtdtAuto", 502, 286, -1, -1, -1, $WS_EX_TOPMOST)
+    GUISetFont(9, 400, 0, "Segoe UI", $updateAskForm)
+    GUISetBkColor($UI_BG, $updateAskForm)
+    GUISetOnEvent($GUI_EVENT_CLOSE, "UPDATE_ASK_NO", $updateAskForm)
+    UI_HEADER("Có phiên bản mới v" & $sVer, "Đang dùng v" & $UPDATE_VERSION, 502)
+    UI_TITLE("Bạn có muốn cập nhật không?", 22, 50, 458)
+    GUICtrlCreateEdit(StringReplace(StringReplace($sLog, "\n", @CRLF), "\""", """"), 22, 78, 458, 96, BitOR(0x0004, 0x0800, 0x00200000))
+    GUICtrlSetColor(-1, $UI_INK)
+    GUICtrlSetBkColor(-1, $UI_RAIL)
+    GUICtrlCreateLabel("Nếu không cập nhật, ứng dụng vẫn chạy bình thường với phiên bản đang dùng. Có thể cập nhật sau bằng nút Cập nhật.", 22, 182, 458, 34, $SS_NOPREFIX)
+    GUICtrlSetColor(-1, $UI_MUTED)
+    $updateAskSkip = UI_CHECK("Không hỏi lại phiên bản này", 22, 218, 300)
+    UI_BUTTON("Cập nhật ngay", 22, 245, 140, 32, "UPDATE_ASK_YES", True)
+    UI_BUTTON("Không, dùng bản cũ", 172, 245, 160, 32, "UPDATE_ASK_NO")
+    GUISetState(@SW_SHOWNOACTIVATE, $updateAskForm)
+    If $hPrev Then GUISwitch($hPrev)
+EndFunc
+
+Func UPDATE_ASK_NO()
+    $updateDeclined = $updateAskVer
+    If GUICtrlRead($updateAskSkip) = $GUI_CHECKED Then
+        DirCreate(@ScriptDir & "\.ctdt-update")
+        IniWrite(UPDATE_INI(), "Update", "SkipVersion", $updateAskVer)
+    EndIf
+    GUIDelete($updateAskForm)
+    $updateAskForm = 0
+    AUTOLOG("Cap nhat: nguoi dung khong cap nhat v" & $updateAskVer & " -> chay tiep v" & $UPDATE_VERSION)
+EndFunc
+
+Func UPDATE_ASK_YES()
+    GUIDelete($updateAskForm)
+    $updateAskForm = 0
+    UPDATE_INSTALL($updateAskVer, $updateAskUrl)
+EndFunc
+
+; tai ban moi roi thay file exe. Loi o buoc nao cung giu nguyen va chay tiep ban cu.
+Func UPDATE_INSTALL($sRemoteVer, $sDownloadUrl)
     _GUICTRLSTATUSBAR_SETTEXT($SSTATUS, "Đang tải bản cập nhật v" & $sRemoteVer & "…", 0, 0)
     Local $updateDir = @ScriptDir & "\.ctdt-update"
     If Not FileExists($updateDir) Then DirCreate($updateDir)
-    Local $newExe = $updateDir & "\CtdtAuto_new.exe"
+    ; ten rieng theo tien trinh: nhieu auto cung mo khong ghi de file cua nhau
+    Local $newExe = $updateDir & "\CtdtAuto_new_" & @AutoItPID & ".exe"
     If FileExists($newExe) Then FileDelete($newExe)
 
-    Local $hDownload = InetGet($sDownloadUrl, $newExe, 1, 0)
-    If @error Or Not FileExists($newExe) Or FileGetSize($newExe) < 500000 Then
-        _GUICTRLSTATUSBAR_SETTEXT($SSTATUS, "Tải bản cập nhật thất bại.", 0, 0)
-        MsgBox(48, "Lỗi cập nhật", "Không thể tải file CtdtAuto.exe từ GitHub Releases." & @CRLF & "Hãy thử lại hoặc mở trang GitHub Releases để tải thủ công.", 0, $MAINFORM)
+    InetGet($sDownloadUrl, $newExe, 1, 0)
+    If @error Or Not FileExists($newExe) Or FileGetSize($newExe) < 500000 Or IS_NEWER_VERSION($sRemoteVer, FileGetVersion($newExe)) Or IS_NEWER_VERSION(FileGetVersion($newExe), $sRemoteVer) Then
+        FileDelete($newExe)
+        _GUICTRLSTATUSBAR_SETTEXT($SSTATUS, "Tải bản cập nhật thất bại, vẫn dùng bản cũ.", 0, 0)
+        AUTOLOG("Cap nhat: tai v" & $sRemoteVer & " that bai -> chay tiep v" & $UPDATE_VERSION)
+        MsgBox(48, "Lỗi cập nhật", "Không thể tải bản mới từ GitHub Releases. Ứng dụng vẫn chạy phiên bản cũ." & @CRLF & "Hãy thử lại sau hoặc mở trang GitHub Releases để tải thủ công.", 30, $MAINFORM)
         Return False
     EndIf
 
-    Local $cmdFile = $updateDir & "\apply_update.cmd"
-    Local $hF = FileOpen($cmdFile, BitOR(2, 512))
+    ; Exe dang chay khong ghi de duoc nhung doi ten duoc -> doi ten ban cu roi dua ban moi vao (auto khac dang mo van chay).
+    ; Khong thay duoc thi tra lai ban cu; truong hop nao cung mo lai app voi dung tham so /win /mode.
+    FileDelete($updateDir & "\old_*.exe")
+    Local $cmdFile = $updateDir & "\apply_update_" & @AutoItPID & ".cmd"
+    Local $sOld = $updateDir & "\old_" & @AutoItPID & ".exe"
+    Local $hF = FileOpen($cmdFile, BitOR(2, 256))
+    If $hF = -1 Then
+        FileDelete($newExe)
+        _GUICTRLSTATUSBAR_SETTEXT($SSTATUS, "Không ghi được thư mục cập nhật, vẫn dùng bản cũ.", 0, 0)
+        Return False
+    EndIf
     FileWriteLine($hF, "@echo off")
     FileWriteLine($hF, "chcp 65001 >nul")
-    FileWriteLine($hF, "timeout /t 1 /nobreak >nul")
-    FileWriteLine($hF, ":wait_lock")
-    FileWriteLine($hF, 'move /y "%~dp0CtdtAuto_new.exe" "' & @ScriptFullPath & '" >nul 2>&1')
-    FileWriteLine($hF, "if errorlevel 1 (")
-    FileWriteLine($hF, "    timeout /t 1 /nobreak >nul")
-    FileWriteLine($hF, "    goto wait_lock")
-    FileWriteLine($hF, ")")
-    FileWriteLine($hF, 'start "" "' & @ScriptFullPath & '"')
-    FileWriteLine($hF, "exit")
+    FileWriteLine($hF, "set N=0")
+    FileWriteLine($hF, ":retry")
+    FileWriteLine($hF, "ping -n 2 127.0.0.1 >nul")
+    FileWriteLine($hF, "set /a N+=1")
+    FileWriteLine($hF, 'move /y "' & @ScriptFullPath & '" "' & $sOld & '" >nul 2>&1')
+    FileWriteLine($hF, 'move /y "' & $newExe & '" "' & @ScriptFullPath & '" >nul 2>&1')
+    FileWriteLine($hF, 'if not exist "' & $newExe & '" goto run')
+    FileWriteLine($hF, 'if not exist "' & @ScriptFullPath & '" move /y "' & $sOld & '" "' & @ScriptFullPath & '" >nul 2>&1')
+    FileWriteLine($hF, "if %N% LSS 15 goto retry")
+    FileWriteLine($hF, ":run")
+    FileWriteLine($hF, 'start "" "' & @ScriptFullPath & '" ' & $CmdLineRaw)
+    FileWriteLine($hF, '(goto) 2>nul & del "%~f0"')
     FileClose($hF)
 
-    Run('cmd.exe /c "' & $cmdFile & '"', @ScriptDir, @SW_HIDE)
+    AUTOLOG("Cap nhat: nguoi dung dong y -> cai v" & $sRemoteVer)
+    Run(@ComSpec & ' /c ""' & $cmdFile & '""', @ScriptDir, @SW_HIDE)
     Exit
 EndFunc
 
@@ -20446,7 +20527,7 @@ Func UPDATE_OPEN()
     GUISetOnEvent($GUI_EVENT_CLOSE, "UPDATE_CLOSE", $updateForm)
     UI_HEADER("Cập nhật CtdtAuto", "Phiên bản đang dùng  ·  v" & $UPDATE_VERSION, 502)
     UI_TITLE("Trạng thái", 22, 84, 460)
-    $updateStatusLabel = GUICtrlCreateLabel("Hệ thống tự động kiểm tra phiên bản mới trên GitHub khi khởi động.", 22, 113, 458, 46, $SS_NOPREFIX)
+    $updateStatusLabel = GUICtrlCreateLabel("Ứng dụng tự kiểm tra bản mới khi khởi động và sẽ hỏi trước khi cập nhật. Không đồng ý thì vẫn dùng phiên bản hiện tại.", 22, 113, 458, 46, $SS_NOPREFIX)
     GUICtrlSetColor($updateStatusLabel, $UI_INK)
     GUICtrlCreateLabel("Máy chủ phát hành: https://github.com/taivadlc25/CtdtAuto", 22, 163, 458, 22)
     GUICtrlSetColor(-1, $UI_MUTED)
@@ -20505,9 +20586,401 @@ Func AUTOVEN ( )
 	PREPAREMATCH ( )
 	If $BSELL Then SELLALL ( )
 EndFunc
+; ===================== Story / NEXTDREAM: danh sach chuong + trong chuong (23/12/2026) =====================
+; Game doi giao dien: thanh cuon doi tu y=370 xuong y=381, o dem "First Clear Completion Rate" lech vai px -> code cu dung yen.
+; Vien trang duoi the (y=339, rong 193px) cho biet mep trai the; o dem (mep trai + 132..182, y=320) VANG = da du (vd 8/8), XANH LA = chua du (vd 73/74).
+; 1 = NEXT DREAM, 2 = Main Story, 0 = man khac
+Func NX_TITLE ( )
+	If Not HOMEBTN ( ) Then Return 0
+	If CHECKCOLORT ( 22 , 41 , 0x2B3B54 , 15 ) And CHECKCOLORT ( 113 , 44 , 0xFDED61 , 15 ) Then Return 1
+	If CHECKCOLORT ( 67 , 42 , 0xFDF15F , 20 ) And CHECKCOLORT ( 101 , 50 , 0xFDC669 , 20 ) And CHECKCOLORT ( 30 , 44 , 0xFEE762 , 20 ) Then Return 2      ; diem tren net chu (nen thanh tieu de trong suot, doi theo chuong)
+	Return 0
+EndFunc
+Func NX_ISWHITE ( $hDC , $x )
+	Local $c = EVN_PX ( $hDC , $x , 339 )
+	Return BitAND ( BitShift ( $c , 16 ) , 255 ) >= 0xE8 And BitAND ( BitShift ( $c , 8 ) , 255 ) >= 0xE8 And BitAND ( $c , 255 ) >= 0xE8
+EndFunc
+; tra ve mang [n][2]: [0][0] = so the, [0][1] = so the hien tron ven; [i][0] = mep trai, [i][1] = 1 da du / 0 chua du / -1 o dem bi khuat
+Func NX_CARDS ( )
+	Local $a [ 8 ] [ 2 ] , $n = 0 , $iFull = 0 , $x = 1 , $s , $e , $L
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND )
+	While $x <= 799 And $n < 7
+		If Not NX_ISWHITE ( $hDC , $x ) Then
+			$x += 4
+			ContinueLoop
+		EndIf
+		$s = $x
+		While $s > 1 And NX_ISWHITE ( $hDC , $s - 1 )
+			$s -= 1
+		WEnd
+		$e = $x
+		While $e + 4 <= 799 And NX_ISWHITE ( $hDC , $e + 4 )
+			$e += 4
+		WEnd
+		While $e < 799 And NX_ISWHITE ( $hDC , $e + 1 )
+			$e += 1
+		WEnd
+		$x = $e + 4
+		If $s > 2 And $e < 799 Then
+			If $e - $s < 189 Or $e - $s > 196 Then ContinueLoop      ; khong phai the
+			$L = $s
+			$iFull += 1
+		ElseIf $s <= 2 Then
+			If $e - $s < 30 Or $e - $s > 196 Then ContinueLoop
+			$L = $e - 193
+		Else
+			If $e - $s < 30 Or $e - $s > 196 Then ContinueLoop
+			$L = $s
+		EndIf
+		$n += 1
+		$a [ $n ] [ 0 ] = $L
+		$a [ $n ] [ 1 ] = - 1
+		If $L + 132 >= 1 And $L + 182 <= 799 Then
+			Local $iG = 0 , $c
+			For $k = 132 To 182 Step 5
+				$c = EVN_PX ( $hDC , $L + $k , 320 )
+				If BitAND ( BitShift ( $c , 16 ) , 255 ) > 0xA0 And BitAND ( BitShift ( $c , 8 ) , 255 ) > 0x80 And BitAND ( $c , 255 ) < 0x40 Then $iG += 1
+			Next
+			$a [ $n ] [ 1 ] = 0
+			If $iG >= 7 Then $a [ $n ] [ 1 ] = 1      ; 11 diem
+		EndIf
+	WEnd
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	$a [ 0 ] [ 0 ] = $n
+	$a [ 0 ] [ 1 ] = $iFull
+	Return $a
+EndFunc
+; mep trai nut cuon tren thanh cuon (y=381); -1 = khong thay
+Func NX_HANDLE ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iRet = - 1
+	For $x = 5 To 797 Step 3
+		Local $c = EVN_PX ( $hDC , $x , 381 )
+		If BitAND ( BitShift ( $c , 16 ) , 255 ) > 225 And BitAND ( BitShift ( $c , 8 ) , 255 ) > 225 And BitAND ( $c , 255 ) > 225 Then
+			$iRet = $x
+			ExitLoop
+		EndIf
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $iRet
+EndFunc
+; bam thanh cuon ve 1 phia den khi nut cuon dung yen ($iMax lan). Tra ve True neu nut cuon co di chuyen
+Func NX_SCROLL ( $iX , $iMax )
+	Local $h0 = NX_HANDLE ( ) , $h1 , $bMoved = False
+	For $k = 1 To $iMax
+		If Not $BRUN Or NX_TITLE ( ) = 0 Then ExitLoop
+		SENDCLICK ( $iX + $APOS [ 0 ] , 381 + $APOS [ 1 ] , $APOS )
+		Sleep ( 1300 )
+		$h1 = NX_HANDLE ( )
+		If $h1 = $h0 Then ExitLoop
+		$bMoved = True
+		$h0 = $h1
+	Next
+	Return $bMoved
+EndFunc
+Func NX_SKIPKEY ( $iTitle , $L )
+	Return "|" & $iTitle & ":" & Int ( NX_HANDLE ( ) / 15 ) & ":" & Int ( $L / 30 ) & "|"
+EndFunc
+; tra ve True neu dang o danh sach chuong hoac trong chuong (da xu ly xong luot nay)
+Func NX_STORY ( )
+	Local $iT = NX_TITLE ( )
+	If $iT = 0 Then Return False
+	Sleep ( 700 )      ; doi hieu ung hien the
+	If NX_TITLE ( ) <> $iT Then Return False
+	Local $a = NX_CARDS ( )
+	If $a [ 0 ] [ 1 ] >= 2 Then Return NX_LIST ( $iT )
+	If $a [ 0 ] [ 0 ] >= 1 And $a [ 1 ] [ 0 ] >= 66 And $a [ 1 ] [ 0 ] <= 72 Then Return NX_CHAPTER ( $a [ 1 ] [ 1 ] = 1 )
+	Return False
+EndFunc
+Func NX_LIST ( $iT )
+	Local $a , $iBad = 0 , $iSkip = 0 , $iSeen = 0
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Story: tìm chương chưa xong" , 0 , 0 )
+	NX_SCROLL ( 8 , 30 )      ; ve dau danh sach
+	For $p = 1 To 40
+		If Not $BRUN Or NX_TITLE ( ) <> $iT Then Return True
+		$a = NX_CARDS ( )
+		If $a [ 0 ] [ 1 ] < 2 Then
+			Sleep ( 1500 )
+			$a = NX_CARDS ( )
+			If $a [ 0 ] [ 1 ] < 2 Then $iBad += 1
+		EndIf
+		For $i = 1 To $a [ 0 ] [ 0 ]
+			If $a [ $i ] [ 1 ] >= 0 Then $iSeen += 1
+			If $a [ $i ] [ 1 ] <> 0 Then ContinueLoop
+			Local $sKey = NX_SKIPKEY ( $iT , $a [ $i ] [ 0 ] )
+			If StringInStr ( $SNXSKIP , $sKey ) Then
+				$iSkip += 1
+				ContinueLoop
+			EndIf
+			Local $iX = $a [ $i ] [ 0 ] + 96
+			If $iX < 20 Then $iX = $a [ $i ] [ 0 ] + 160
+			If $iX > 780 Then $iX = 780
+			$SNXLAST = $sKey
+			AUTOLOG ( "Story: vao chuong chua xong (trang " & $p & ", x=" & $iX & ")" )
+			SENDCLICK ( $iX + $APOS [ 0 ] , 210 + $APOS [ 1 ] , $APOS )
+			Sleep ( 3000 )
+			Return True
+		Next
+		If Not NX_SCROLL ( 792 , 1 ) Then
+			Sleep ( 1000 )
+			If Not NX_SCROLL ( 792 , 1 ) Then ExitLoop      ; 2 lan lien khong nhuc nhich = cuoi danh sach
+		EndIf
+	Next
+	If Not $BRUN Or NX_TITLE ( ) <> $iT Then Return True
+	If $iBad > 0 Or $iSeen = 0 Then
+		AUTOLOG ( "Story: co trang khong doc duoc the chuong -> quet lai" )
+		Return True
+	EndIf
+	AUTOLOG ( "Story: het chuong can da (bo qua " & $iSkip & " chuong khong con man nao vao duoc) -> DUNG AUTO" )
+	AM_ONFINISH ( $IMODE )
+	$BRUN = False
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Story: đã xong hết các chương -> dừng" , 0 , 0 )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Sẵn sàng" , 1 , 0 )
+	UI_RUN_BUTTON(False)
+	AM_QUEUENEXT ( )   ; chay lan luot: sang che do ke (neu co)
+	Return True
+EndFunc
+Func NX_BACK ( )      ; hang dang mo: Back lan dau chi dong hang -> bam toi khi ra khoi chuong
+	Local $a
+	For $k = 1 To 4
+		SENDCLICK ( 50 + $APOS [ 0 ] , 413 + $APOS [ 1 ] , $APOS )
+		Sleep ( 2500 )
+		If Not $BRUN Or NX_TITLE ( ) = 0 Then ExitLoop
+		$a = NX_CARDS ( )
+		If $a [ 0 ] [ 1 ] >= 2 Then ExitLoop      ; da ra danh sach chuong
+	Next
+	Return True
+EndFunc
+; dau van tay man choi = so luc chien (T+9..T+18). KHONG dung EVN_FP: cac man EX trung ten doi, EVN_FP lan man nay voi man kia
+; (do 23/12: cung man lech <= 2%, khac man >= 47%; luc dong va luc mo giong nhau)
+Func NX_FP ( $T )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $s = "" , $c
+	For $dy = 9 To 18 Step 3
+		For $x = 545 To 645 Step 2
+			$c = EVN_PX ( $hDC , $x , $T + $dy )
+			If BitAND ( BitShift ( $c , 16 ) , 255 ) + BitAND ( BitShift ( $c , 8 ) , 255 ) + BitAND ( $c , 255 ) < 330 Then
+				$s &= "1"
+			Else
+				$s &= "0"
+			EndIf
+		Next
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $s
+EndFunc
+; 23/12 user chon: 1 man Story da 3 lan trong ngay ma chua clear -> bo qua, sang man khac (mai dem lai).
+; Doi so lan: [Config] StoryMaxTries=N trong custom_clicks.ini (0 = da toi khi thang)
+Func NX_MAXTRY ( )
+	Local $n = Number ( IniRead ( $SCUSTOMINI , "Config" , "StoryMaxTries" , "3" ) )
+	If $n <= 0 Then Return 1000000
+	Return $n
+EndFunc
+; so lan da da man nay hom nay ([StoryTry<may>] Fn = "ngay|so lan|dau van tay")
+Func NX_TRIES ( $sFp , $bAdd = False )
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "StoryTry" & $STEXT , $sToday = GAMEDAY ( )
+	Local $sFree = "" , $k = 1 , $v , $a
+	While 1
+		$v = IniRead ( $sIni , $sSec , "F" & $k , "" )
+		If $v = "" Then ExitLoop
+		$a = StringSplit ( $v , "|" )
+		If $a [ 0 ] < 3 Or $a [ 1 ] <> $sToday Then
+			If $sFree = "" Then $sFree = "F" & $k
+		ElseIf EVN_FPSAME ( $a [ 3 ] , $sFp ) Then
+			If $bAdd Then IniWrite ( $sIni , $sSec , "F" & $k , $sToday & "|" & ( Number ( $a [ 2 ] ) + 1 ) & "|" & $a [ 3 ] )
+			Return Number ( $a [ 2 ] )
+		EndIf
+		$k += 1
+	WEnd
+	If $sFree = "" Then $sFree = "F" & $k
+	If $bAdd Then IniWrite ( $sIni , $sSec , $sFree , $sToday & "|1|" & $sFp )
+	Return 0
+EndFunc
+; hang chua clear dau tien con luot thu tren man (0 = khong co)
+; vua cuon xong game ve so luc chien + dau tich cham -> phai doc 2 lan giong nhau va co so moi tin (23/12: hang trong bi tuong la man moi)
+Func NX_PICK ( )
+	Local $aY , $aA , $iCut , $y , $sFp = "" , $sOld , $iOld = 0
+	For $k = 1 To 6
+		If $k > 1 Then Sleep ( 500 )
+		$aY = EVN_SCAN ( )
+		; hang bi cat o mep tren doc ra T sai (cach hang duoi < 88px, binh thuong 95) -> bo, trang truoc da quet hang do roi
+		$aA = EVN_SCAN ( True )
+		$iCut = 0
+		If $aA [ 0 ] >= 2 Then
+			If Number ( $aA [ 2 ] ) - Number ( $aA [ 1 ] ) < 88 Then $iCut = Number ( $aA [ 1 ] )
+		EndIf
+		$y = 0
+		$sOld = $sFp
+		$sFp = ""
+		For $i = 1 To $aY [ 0 ]
+			If Number ( $aY [ $i ] ) <= $iCut Then ContinueLoop
+			$sFp = NX_FP ( Number ( $aY [ $i ] ) )
+			If NX_TRIES ( $sFp ) < NX_MAXTRY ( ) Then
+				$y = Number ( $aY [ $i ] )
+				ExitLoop
+			EndIf
+		Next
+		If $y = 0 Then Return 0
+		If $y = $iOld And EVN_FPSAME ( $sFp , $sOld ) Then Return $y      ; EVN_FPSAME = False khi hang con trong
+		$iOld = $y
+	Next
+	Return 0
+EndFunc
+; hang dang mo: chua clear va con luot thu -> tra ve T, nguoc lai 0
+Func NX_OPENOK ( )
+	Local $T = EVN_OPENROW ( )
+	If $T <= 0 Then Return 0
+	If NX_TRIES ( NX_FP ( $T ) ) >= NX_MAXTRY ( ) Then Return 0
+	Return $T
+EndFunc
+Func NX_PLAY ( $T )
+	Local $sFp = NX_FP ( $T )
+	AUTOLOG ( "Story: man chua clear -> Play Match (lan thu " & ( NX_TRIES ( $sFp ) + 1 ) & " hom nay)" )
+	SENDCLICK ( 642 + $APOS [ 0 ] , 378 + $APOS [ 1 ] , $APOS )      ; phan con lai (Solo / Friend / Kick-Off) do SOLONEW + PREPAREMATCH lam
+	; chi tinh 1 lan thu khi da vao man chon ban / chon doi (thieu nang luong thi khong tinh)
+	Local $hT = TimerInit ( )
+	While TimerDiff ( $hT ) < 15000
+		If Not $BRUN Then Return True
+		If SX_ISFRIEND ( ) Or SX_ISTEAM ( ) Then
+			NX_TRIES ( $sFp , True )
+			ExitLoop
+		EndIf
+		If EVN_ISRECOVER ( ) Then ExitLoop
+		If CHECKCOLORT ( 100 , 120 , 0xA2F800 , 25 ) And CHECKCOLORT ( 153 , 170 , 0xAA0112 , 20 ) Then
+			SENDCLICK ( 160 + $APOS [ 0 ] , 230 + $APOS [ 1 ] , $APOS )      ; Solo Play
+			Sleep ( 1000 )
+		EndIf
+		Sleep ( 300 )
+	WEnd
+	Return True
+EndFunc
+; mep tren nut cuon doc cua danh sach man trong chuong (x=743); 70 = dau danh sach, -1 = khong co
+Func NX_VBAR ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iRet = - 1
+	For $y = 68 To 400
+		Local $c = EVN_PX ( $hDC , 743 , $y )
+		If BitAND ( BitShift ( $c , 16 ) , 255 ) > 225 And BitAND ( BitShift ( $c , 8 ) , 255 ) > 225 And BitAND ( $c , 255 ) > 225 Then
+			$iRet = $y
+			ExitLoop
+		EndIf
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $iRet
+EndFunc
+; game nho vi tri cuon cu trong chuong -> ve dau danh sach truoc khi quet (vuot 400ms moi an, 150ms khong nhuc nhich)
+; keo danh sach man 1 nac (~200px, nho hon vung quet 272px). Bat dau keo dung KHE giua 2 hang thi game khong cuon
+; (23/12: khe o T+41..T+45) -> $k = so lan vua dung yen, doi diem bat dau
+Func NX_VDRAG ( $bDown , $k )
+	Local $d = 30 * Mod ( $k , 3 )
+	If $bDown Then
+		MEMU_ADB ( "shell input swipe 360 " & ( 330 - $d ) & " 360 " & ( 180 - $d ) & " 1000" )
+	Else
+		MEMU_ADB ( "shell input swipe 360 " & ( 130 + $d ) & " 360 " & ( 360 + $d / 2 ) & " 400" )
+	EndIf
+	Sleep ( 1200 )
+EndFunc
+; da roi khoi man Story? NX_TITLE co luc doc truot 1 nhip -> phai truot lien 5 lan (2s) moi tinh la roi
+Func NX_GONE ( )
+	For $i = 1 To 5
+		If NX_TITLE ( ) > 0 Then
+			If $i > 1 Then AUTOLOG ( "Story: tieu de doc truot " & ( $i - 1 ) & " nhip -> quet tiep" )
+			Return False
+		EndIf
+		If Not $BRUN Then Return True
+		Sleep ( 400 )
+	Next
+	AUTOLOG ( "Story: khong con o man danh sach man choi" )
+	Return True
+EndFunc
+Func NX_VTOP ( )
+	Local $b0 = NX_VBAR ( ) , $b1 , $iSame = 0
+	For $k = 1 To 60
+		If Not $BRUN Or $b0 <= 73 Then Return
+		If NX_GONE ( ) Then Return
+		NX_VDRAG ( False , $iSame )
+		$b1 = NX_VBAR ( )
+		If $b1 = $b0 Then
+			$iSame += 1
+			If $iSame >= 4 Then Return
+		Else
+			$iSame = 0
+		EndIf
+		$b0 = $b1
+	Next
+EndFunc
+Func NX_CHAPTER ( $bDone )
+	If $bDone Then
+		AUTOLOG ( "Story: chuong nay da du -> Back" )
+		Return NX_BACK ( )
+	EndIf
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Story: tìm màn chưa clear" , 0 , 0 )
+	Local $T
+	If SX_ISSTAGE ( ) Then
+		$T = NX_OPENOK ( )
+		If $T > 0 Then Return NX_PLAY ( $T )
+		If EVN_OPENROW ( ) > 0 Then AUTOLOG ( "Story: man nay da " & NX_MAXTRY ( ) & " lan hom nay chua thang -> bo qua" )
+		SENDCLICK ( 520 + $APOS [ 0 ] , 100 + $APOS [ 1 ] , $APOS )      ; hang dang mo da clear / het luot thu -> dong lai
+		Sleep ( 1500 )
+		If SX_ISSTAGE ( ) Then Return True
+	EndIf
+	Local $y = 0 , $sSig = "" , $sNew , $iSame = 0
+	If NX_PICK ( ) = 0 Then NX_VTOP ( )
+	For $p = 1 To 90
+		If Not $BRUN Or NX_GONE ( ) Then Return True
+		$y = NX_PICK ( )
+		If $y > 0 Then ExitLoop
+		$sNew = NX_VBAR ( ) & "|" & EVN_SIG ( )
+		If $sNew = $sSig Then
+			$iSame += 1
+			If $iSame >= 4 Then ExitLoop      ; da thu du 3 diem keo ma van dung yen = het danh sach
+		Else
+			$iSame = 0
+		EndIf
+		$sSig = $sNew
+		NX_VDRAG ( True , $iSame )
+	Next
+	If $y = 0 And $BRUN And NX_TITLE ( ) > 0 Then
+		; hang cuoi cung bi nut "Story History" che dau tich -> mo ra xem
+		SENDCLICK ( 520 + $APOS [ 0 ] , 365 + $APOS [ 1 ] , $APOS )
+		Sleep ( 3000 )
+		If SX_ISSTAGE ( ) Then
+			$T = NX_OPENOK ( )
+			If $T > 0 Then Return NX_PLAY ( $T )
+		EndIf
+	EndIf
+	If $y = 0 Then
+		If $SNXLAST <> "" Then $SNXSKIP &= $SNXLAST
+		AUTOLOG ( "Story: chuong chua du nhung khong con man nao de da (da clear hoac da thua du so lan hom nay) -> bo qua chuong nay" )
+		Return NX_BACK ( )
+	EndIf
+	Local $sFpC = NX_FP ( $y )
+	SENDCLICK ( 520 + $APOS [ 0 ] , $y - 20 + $APOS [ 1 ] , $APOS )
+	Local $hT = TimerInit ( )
+	While Not SX_ISSTAGE ( )
+		If Not $BRUN Then Return True
+		If TimerDiff ( $hT ) > 8000 Then
+			AUTOLOG ( "Story: bam man T=" & $y & " nhung khong thay nut Play Match" )
+			Return True
+		EndIf
+		Sleep ( 400 )
+	WEnd
+	Sleep ( 1000 )
+	$T = NX_OPENOK ( )
+	If $T > 0 Then Return NX_PLAY ( $T )
+	; mo ra moi biet da clear / da het luot (luc dong lech 1px nen dau van tay khong khop) -> danh dau ca hang dong, khong mo lai mai
+	If EVN_OPENROW ( ) >= 0 And EVN_FPSAME ( $sFpC , $sFpC ) Then
+		For $i = 1 To NX_MAXTRY ( )
+			If NX_TRIES ( $sFpC , True ) + 1 >= NX_MAXTRY ( ) Then ExitLoop
+		Next
+	EndIf
+	Return True
+EndFunc
 Func AUTOSTORY ( )
 	GOTOHOME ( )
-	FOLDERSOLO2024 ( )
+	If Not NX_STORY ( ) Then
+		FOLDERSOLO2024 ( )
+	ElseIf NX_TITLE ( ) > 0 And SX_ISSTAGE ( ) Then
+		Return      ; hang dang mo la man da het luot / chua vao duoc -> vong sau NX_CHAPTER xu ly, KHONG de SOLONEW bam Play Match
+	EndIf
+	If Not $BRUN Then Return
 	SOLONEW ( )
 	PREPAREMATCH ( )
 	SELLALL ( )
@@ -22555,7 +23028,7 @@ Func SX_GOSTAGE1 ( )
 	Return False
 EndFunc
 Func SX_ISSTAGE1 ( )
-	Return CHECKCOLORT ( 525 , 135 , 0x299108 , 25 ) And CHECKCOLORT ( 330 , 131 , 0xFFFF9A , 20 ) And CHECKCOLORT ( 150 , 160 , 0xFFC47A , 25 )
+	Return CHECKCOLORT ( 525 , 135 , 0x299108 , 25 ) And CHECKCOLORT ( 330 , 131 , 0xFFFF9A , 20 ) And ( CHECKCOLORT ( 150 , 160 , 0xFFC47A , 25 ) Or ( CHECKCOLORT ( 217 , 170 , 0xDD221E , 25 ) And CHECKCOLORT ( 235 , 242 , 0xDD2218 , 25 ) ) )      ; 23/12: the bi dich 1-2px -> them 2 vung ao do phang (lech +-4px van dung)
 EndFunc
 ; $bForce = True: goi luc het luot Daily -> tu ve man hinh chinh roi lam
 Func STORYX2 ( $bForce = False )
@@ -22752,7 +23225,7 @@ EndFunc
 Func EVN_SCAN ( $bAll = False )
 	; Special Scenario: nut "Story History" (goc phai duoi) che dau tich cua hang sat day -> bo qua hang T > 360
 	Local $iMaxT = 400
-	If EVN_ISSPECIAL ( ) Then $iMaxT = 360
+	If EVN_ISSPECIAL ( ) Or NX_TITLE ( ) > 0 Then $iMaxT = 360
 	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $s = ""
 	Local $y = 88
 	While $y <= $iMaxT      ; hang cuoi danh sach (cuon het) co o xanh o y ~395
@@ -23921,6 +24394,116 @@ Func ADTRANSFER ( )
 	SENDCLICK ( 143 + $APOS [ 0 ] , 413 + $APOS [ 1 ] , $APOS )     ; Home
 	GIFT_WAIT ( "home" , 30 )
 EndFunc
+; ===== 23/12: man "Enhance Player Scenario" (V12.9) =====
+; Game chen them the su kien moi len dau danh sach -> the "Skill Points Daily Scenarios" (3 luot/ngay) khong con o
+; vi tri 1, code cu do diem co dinh nen dung yen. Gio tim the theo mau ao cau thu (6 diem so voi mep trai the $L).
+Func EP_ISSCREEN ( )
+	Return CHECKCOLORT ( 22 , 50 , 0xFFC769 , 15 ) And CHECKCOLORT ( 100 , 48 , 0x968450 , 15 ) And CHECKCOLORT ( 150 , 48 , 0x2E353A , 15 ) And CHECKCOLORT ( 30 , 413 , 0xC95F13 , 20 ) And CHECKCOLORT ( 130 , 413 , 0xE06B16 , 20 )
+EndFunc
+; $bDark: the da het luot bi lam toi + chu "Reset Clear Times" (ton 2 Dreamball - KHONG bao gio bam vao the nay)
+Func EP_CARDAT ( $hDC , $L , $bDark = False )
+	Local $aP [ 6 ] [ 3 ] = [ [ 124 , 215 , 0x82062C ] , [ 124 , 197 , 0x88042E ] , [ 109 , 215 , 0x19317C ] , [ 94 , 218 , 0x133179 ] , [ 121 , 221 , 0x86072D ] , [ 148 , 200 , 0x113377 ] ]
+	Local $aD [ 6 ] [ 3 ] = [ [ 124 , 194 , 0x440216 ] , [ 124 , 206 , 0x410215 ] , [ 64 , 158 , 0x0A193D ] , [ 128 , 178 , 0x430116 ] , [ 120 , 230 , 0x3F0015 ] , [ 108 , 210 , 0x0A183A ] ]
+	Local $n = 0 , $iTol = 35
+	If $bDark Then
+		$aP = $aD
+		$iTol = 14
+	EndIf
+	For $i = 0 To 5
+		If $L + $aP [ $i ] [ 0 ] < 1 Or $L + $aP [ $i ] [ 0 ] > 800 Then ContinueLoop
+		Local $c = EVN_PX ( $hDC , $L + $aP [ $i ] [ 0 ] , $aP [ $i ] [ 1 ] )
+		Local $k = $aP [ $i ] [ 2 ]
+		If Abs ( BitAND ( BitShift ( $c , 16 ) , 255 ) - BitAND ( BitShift ( $k , 16 ) , 255 ) ) <= $iTol And Abs ( BitAND ( BitShift ( $c , 8 ) , 255 ) - BitAND ( BitShift ( $k , 8 ) , 255 ) ) <= $iTol And Abs ( BitAND ( $c , 255 ) - BitAND ( $k , 255 ) ) <= $iTol Then $n += 1
+		If $i - $n >= 1 Then Return False      ; sai 2 diem -> khong phai (do nhanh)
+	Next
+	Return $n >= 5
+EndFunc
+; mep trai the Skill Points tren man (khong thay = -999). Man stage: the nam o $L = 70
+Func EP_FINDCARD ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iRet = - 999
+	Local $aL [ 5 ] = [ 24 , 239 , 454 , 669 , 70 ]
+	For $i = 0 To 4
+		If EP_CARDAT ( $hDC , $aL [ $i ] ) Or EP_CARDAT ( $hDC , $aL [ $i ] , True ) Then
+			$iRet = $aL [ $i ]
+			ExitLoop
+		EndIf
+	Next
+	If $iRet = - 999 Then      ; danh sach dang cuon lo -> do ca hang
+		For $L = - 90 To 672 Step 6
+			If EP_CARDAT ( $hDC , $L ) Then
+				$iRet = $L
+				ExitLoop
+			EndIf
+		Next
+	EndIf
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $iRet
+EndFunc
+; chu tren dau the: 1 = do "Times until complete: N" (con luot), 2 = cam "Complete!" (het luot), 0 = khong ro
+Func EP_CARDSTATE ( $L )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iRed = 0 , $iOrg = 0
+	For $y = 90 To 98 Step 8
+		For $x = $L - 5 To $L + 130 Step 2
+			If $x < 1 Or $x > 799 Then ContinueLoop
+			Local $c = EVN_PX ( $hDC , $x , $y )
+			Local $r = BitAND ( BitShift ( $c , 16 ) , 255 ) , $g = BitAND ( BitShift ( $c , 8 ) , 255 ) , $b = BitAND ( $c , 255 )
+			If $r > 200 And $g < 90 And $b < 110 Then $iRed += 1
+			If $r > 220 And $g > 100 And $g < 190 And $b < 110 Then $iOrg += 1
+		Next
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	If $iRed >= 30 Then Return 1
+	If $iOrg >= 12 And $iRed < 10 Then Return 2
+	Return 0
+EndFunc
+Func EP_DONE ( $sWhy )
+	IniWrite ( @ScriptDir & "\auto_done.ini" , "Daily" & $STEXT , "Date" , GAMEDAY ( ) )
+	AUTOLOG ( "Daily: het luot (" & $sWhy & ")" )
+	DAILY_FINISH ( )
+EndFunc
+; tra ve True neu dang o man Enhance Player Scenario (da tu xu ly)
+Func EVOL_ENHANCE ( )
+	If Not EP_ISSCREEN ( ) Then Return False
+	Local $L = EP_FINDCARD ( )
+	; the co the bi cuon ra ngoai (vd "Complete!" bi day ve cuoi) -> keo ca danh sach mot luot roi moi ket luan
+	For $k = 1 To 6
+		If $L <> - 999 Or Not $BRUN Or Not EP_ISSCREEN ( ) Then ExitLoop
+		If $k = 1 Then
+			Sleep ( 1500 )      ; man vua mo, the chua ve xong
+		Else
+			MEMU_ADB ( "shell input swipe 600 200 250 200 600" )
+			Sleep ( 1500 )
+		EndIf
+		$L = EP_FINDCARD ( )
+	Next
+	If Not $BRUN Or Not EP_ISSCREEN ( ) Then Return True
+	If $L = - 999 Then
+		EP_DONE ( "KHONG thay the Skill Points Daily Scenarios" )
+		Return True
+	EndIf
+	Local $iSt = EP_CARDSTATE ( $L )
+	If $iSt = 2 Then
+		Sleep ( 1500 )
+		If EP_ISSCREEN ( ) And EP_CARDSTATE ( $L ) = 2 Then EP_DONE ( "Skill Points da Complete" )
+		Return True
+	EndIf
+	If $iSt = 0 Then Return True
+	; the bi toi (het luot) thi khong bam, tranh trung nut "Reset Clear Times"
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $bDark = EP_CARDAT ( $hDC , $L , True )
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	If $bDark Then Return True
+	If $L >= 64 And $L <= 76 And Not CHECKCOLORT ( 25 , 332 , 0xF8F8F8 , 12 ) Then
+		; man danh sach stage: chua mo stage nao (khong co nut Play Match cam) -> mo hang thu 2 nhu cu
+		If Not CHECKCOLORT ( 690 , 395 , 0xEE9829 , 25 ) Then
+			SENDCLICK ( 388 + $APOS [ 0 ] , 244 + $APOS [ 1 ] , $APOS )
+			Sleep ( 2500 )
+		EndIf
+		Return True      ; Play Match do SOLONEW bam
+	EndIf
+	SENDCLICK ( $L + 98 + $APOS [ 0 ] , 212 + $APOS [ 1 ] , $APOS )
+	Sleep ( 3000 )
+	Return True
+EndFunc
 Func EVOLSOLO ( )
 	If ISHOMESCREEN ( ) Then
 		CLICKPIXEL ( 626 , 236 , 14776414 , $APOS )
@@ -23933,6 +24516,7 @@ Func EVOLSOLO ( )
 		SENDCLICK ( 11 + $APOS [ 0 ] , 372 + $APOS [ 1 ] , $APOS )
 		Sleep ( 2000 )
 	EndIf
+	If $MUCEVEN = 0 And EVOL_ENHANCE ( ) Then Return
 	Switch $MUCEVEN
 	Case 0
 		If CHECKCOLOR ( 165 , 85 , 16464198 ) Or CHECKCOLOR ( 165 , 85 , 16398150 ) Or CHECKCOLOR ( 165 , 83 , 14566224 ) Or CHECKCOLOR ( 165 , 83 , 14566223 ) Or CHECKCOLOR ( 165 , 85 , 16463942 ) Or CHECKCOLOR ( 150 , 89 , 15996711 ) Then
