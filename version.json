@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.18.2",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.18.2/CtdtAuto.exe",
-    "changelog":  "Sửa lỗi đứng hình chế độ Events tại màn Special Scenario: cập nhật nhận diện nút Achievement Reward (chịu hiệu ứng ánh sáng quét) và nâng cấp quét dấu tích xanh Complete! sang lưới 5x5 để không nhận nhầm map đã clear.",
+    "version":  "2026.12.23.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.23.1/CtdtAuto.exe",
+    "changelog":  "Sửa chế độ Daily và Story Mode (Next Dream) theo giao diện mới của game; Story thua 1 màn 3 lần trong ngày thì tự bỏ qua; hỏi người dùng trước khi cập nhật, không cập nhật thì vẫn chạy bản cũ.",
     "required":  false
 }
