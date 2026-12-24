@@ -18933,7 +18933,9 @@ Global $HEVNWAIT = 0                     ; Event: luc quet het danh sach khong c
 Global $FMFPC = "" , $FMFPO = "" , $FMLOADED = "" , $IFMRUN = 0 , $IFMMISS = 0
 Global $HFMHOME = 0 , $HFMPLAY = 0 , $SFMSIG = "" , $HFMSTATIC = 0 , $IFMROUTE = 0
 ; Dream Pot (che do 11): so lan Perform Transfer lan chay nay, dang cho bang xac nhan sau khi bam nut (moc + nut nao), x10 khong con dung duoc
+Global $INXWFAIL = 0 , $INXBAD = 0      ; so lan lien tiep xem cot truyen khong xong / quet danh sach chuong khong doc duoc
 Global $SNXSKIP = "" , $SNXLAST = ""      ; Story/NextDream: chuong bo qua trong lan chay nay, chuong vua vao
+Global $HENWAIT = 0
 Global $IDPRUN = 0 , $HDPPEND = 0 , $SDPPEND = "" , $BDPNO10 = False , $HDPHOME = 0
 Global $BINRESTART = False                ; GAMEERRRESTART dang cho game tai lai (chong goi long nhau)
 Global $HTABFIX = 0 , $ITABFIX = 0 , $HTABFIXLAST = 0        ; EXTRATAB_FIX: so lan dong rieng tab Chrome trong 3 phut + lan dong gan nhat
@@ -19295,6 +19297,9 @@ Func BSTARTCLICK ( $bSilent = False )
 	$IDPRUN = 0
 	$SNXSKIP = ""
 	$SNXLAST = ""
+	$INXWFAIL = 0
+	$INXBAD = 0
+	$HENWAIT = 0
 	$HDPPEND = 0
 	$BDPNO10 = False
 	$HDPHOME = 0
@@ -20686,9 +20691,16 @@ Func NX_STORY ( )
 	If $iT = 0 Then Return False
 	Sleep ( 700 )      ; doi hieu ung hien the
 	If NX_TITLE ( ) <> $iT Then Return False
+	; dang dung sai muc (tich Next Dream ma game o Main Story, hoac nguoc lai) -> ve man chinh vao lai dung muc
+	If ( GUICtrlRead ( $RNEXT ) = $GUI_CHECKED ) <> ( $iT = 1 ) Then
+		AUTOLOG ( "Story: dang o sai muc (Main Story / Next Dream) -> ve man chinh vao lai" )
+		AM_GOHOME ( 60000 )
+		Return True
+	EndIf
 	Local $a = NX_CARDS ( )
 	If $a [ 0 ] [ 1 ] >= 2 Then Return NX_LIST ( $iT )
 	If $a [ 0 ] [ 0 ] >= 1 And $a [ 1 ] [ 0 ] >= 66 And $a [ 1 ] [ 0 ] <= 72 Then Return NX_CHAPTER ( $a [ 1 ] [ 1 ] = 1 )
+	If $a [ 0 ] [ 1 ] = 1 Then Return NX_LIST ( $iT )      ; acc moi: chi 1 chuong mo, con lai "Not Yet Available" (vien xam)
 	Return False
 EndFunc
 Func NX_LIST ( $iT )
@@ -20727,9 +20739,14 @@ Func NX_LIST ( $iT )
 	Next
 	If Not $BRUN Or NX_TITLE ( ) <> $iT Then Return True
 	If $iBad > 0 Or $iSeen = 0 Then
-		AUTOLOG ( "Story: co trang khong doc duoc the chuong -> quet lai" )
-		Return True
+		$INXBAD += 1
+		If $iSeen = 0 Or $INXBAD < 3 Then
+			AUTOLOG ( "Story: co trang khong doc duoc the chuong -> quet lai" )
+			Return True
+		EndIf
+		AUTOLOG ( "Story: cac chuong con lai chua mo khoa (Not Yet Available)" )      ; quet 3 lan van vay = the khoa vien xam
 	EndIf
+	$INXBAD = 0
 	AUTOLOG ( "Story: het chuong can da (bo qua " & $iSkip & " chuong khong con man nao vao duoc) -> DUNG AUTO" )
 	AM_ONFINISH ( $IMODE )
 	$BRUN = False
@@ -20823,6 +20840,120 @@ Func NX_PICK ( )
 		$iOld = $y
 	Next
 	Return 0
+EndFunc
+; 24/12: hang "Story" (bong thoai, nen xanh nhat, cao 54px) = doan cot truyen MOI, phai xem thi man ke tiep moi mo.
+; Tra ve y mep tren trong hang (bam y+20), 0 = khong co. Hang da xem co dau tich xanh -> bo
+Func NX_STORYROW ( )
+	Local $y0 = 0 , $y1
+	For $k = 1 To 2
+		$y1 = NX_STORYROW1 ( )
+		If $y1 = 0 Then Return 0
+		If $k = 2 And Abs ( $y1 - $y0 ) <= 1 Then Return $y1
+		$y0 = $y1
+		Sleep ( 500 )
+	Next
+	Return 0
+EndFunc
+Func NX_STORYROW1 ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iRet = 0 , $iG
+	For $y = 74 To 370
+		If NX_NEAR ( $hDC , 412 , $y , 0x9BCAF5 ) And NX_NEAR ( $hDC , 470 , $y , 0x8BC2F4 ) And NX_NEAR ( $hDC , 412 , $y + 6 , 0x9BCAF5 ) And NX_NEAR ( $hDC , 470 , $y + 6 , 0x8BC2F4 ) _
+			And NX_NEAR ( $hDC , 560 , $y , 0x75B6F4 ) And NX_NEAR ( $hDC , 650 , $y , 0xB4D6F9 ) Then
+			$iG = 0
+			For $gx = 687 To 717 Step 6
+				For $gdy = 6 To 36 Step 6
+					If EVN_ISGREEN ( EVN_PX ( $hDC , $gx , $y + $gdy ) ) Then $iG += 1
+				Next
+			Next
+			If $iG < 6 Then
+				$iRet = $y
+				ExitLoop
+			EndIf
+			$y += 50
+		EndIf
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $iRet
+EndFunc
+Func NX_NEAR ( $hDC , $x , $y , $c0 )
+	Local $c = EVN_PX ( $hDC , $x , $y )
+	Return Abs ( BitAND ( BitShift ( $c , 16 ) , 255 ) - BitAND ( BitShift ( $c0 , 16 ) , 255 ) ) <= 16 And Abs ( BitAND ( BitShift ( $c , 8 ) , 255 ) - BitAND ( BitShift ( $c0 , 8 ) , 255 ) ) <= 16 And Abs ( BitAND ( $c , 255 ) - BitAND ( $c0 , 255 ) ) <= 16
+EndFunc
+; dang phat cot truyen: 1 = co nut Menu vang, 2 = menu da mo (Skip / Auto / Log / X do), 0 = khong
+Func NX_SCENE ( )
+	If CHECKCOLORT ( 678 , 54 , 0xEE6A4B , 15 ) And CHECKCOLORT ( 738 , 54 , 0xEE6A4B , 15 ) And CHECKCOLORT ( 425 , 54 , 0xF2E452 , 15 ) And CHECKCOLORT ( 535 , 54 , 0xF2E452 , 15 ) Then Return 2
+	If CHECKCOLORT ( 678 , 54 , 0xF2E452 , 12 ) And CHECKCOLORT ( 738 , 54 , 0xF2E452 , 12 ) And CHECKCOLORT ( 707 , 44 , 0xFAF462 , 12 ) Then Return 1
+	Return 0
+EndFunc
+; bo qua doan cot truyen (Menu -> Skip) toi khi ve lai danh sach. True = da phat va da ve
+Func NX_SKIPSCENE ( )
+	Local $hT = TimerInit ( ) , $bSeen = False , $i , $hTap = TimerInit ( )
+	While TimerDiff ( $hT ) < 120000
+		If Not $BRUN Then Return True
+		$i = NX_SCENE ( )
+		If $i > 0 Then
+			$bSeen = True
+			If $i = 2 Then
+				SENDCLICK ( 382 + $APOS [ 0 ] , 53 + $APOS [ 1 ] , $APOS )
+			Else
+				SENDCLICK ( 707 + $APOS [ 0 ] , 53 + $APOS [ 1 ] , $APOS )
+			EndIf
+			Sleep ( 1200 )
+			$hTap = TimerInit ( )
+			ContinueLoop
+		EndIf
+		; "You have already watched this story" -> Again
+		If CHECKCOLORT ( 200 , 150 , 0x407DE8 , 15 ) And CHECKCOLORT ( 600 , 150 , 0x4375E6 , 15 ) And CHECKCOLORT ( 430 , 305 , 0x81CA40 , 15 ) And CHECKCOLORT ( 260 , 305 , 0xC5573F , 15 ) Then
+			SENDCLICK ( 483 + $APOS [ 0 ] , 298 + $APOS [ 1 ] , $APOS )
+			Sleep ( 1500 )
+			ContinueLoop
+		EndIf
+		If NX_TITLE ( ) > 0 Then
+			If $bSeen Then Return True
+			If TimerDiff ( $hT ) > 15000 Then Return False      ; bam khong an
+		ElseIf $bSeen And Not ISLOADING ( ) Then
+			; bang nhan thuong sau khi xem lan dau (Dreamball)
+			DIALOGHANDLING ( )
+			If NX_TITLE ( ) = 0 And NX_SCENE ( ) = 0 And TimerDiff ( $hTap ) > 4000 Then
+				NX_TAPOK ( )
+				$hTap = TimerInit ( )
+			EndIf
+		EndIf
+		Sleep ( 400 )
+	WEnd
+	Return False
+EndFunc
+; nut OK xanh la giua man (neu co) -> bam; khong co -> cham man hinh cho qua
+Func NX_TAPOK ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $iY = 0
+	For $y = 230 To 415 Step 3
+		If NX_NEAR ( $hDC , 350 , $y , 0x81CA40 ) And NX_NEAR ( $hDC , 450 , $y , 0x81CA40 ) Then
+			$iY = $y
+			ExitLoop
+		EndIf
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	If $iY > 0 Then
+		SENDCLICK ( 400 + $APOS [ 0 ] , $iY - 4 + $APOS [ 1 ] , $APOS )
+	Else
+		SENDCLICK ( 470 + $APOS [ 0 ] , 300 + $APOS [ 1 ] , $APOS )
+	EndIf
+EndFunc
+; bam hang Story o $y roi bo qua. Tra ve True (vong sau quet lai danh sach)
+Func NX_WATCH ( $y )
+	AUTOLOG ( "Story: co doan cot truyen moi (NEW) -> mo va Skip" )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Story: xem cốt truyện mới (Skip)" , 0 , 0 )
+	SENDCLICK ( 520 + $APOS [ 0 ] , $y + 20 + $APOS [ 1 ] , $APOS )
+	Sleep ( 1500 )
+	If NX_SKIPSCENE ( ) Then
+		$INXWFAIL = 0
+		If $BRUN Then AUTOLOG ( "Story: da qua doan cot truyen" )
+		Sleep ( 1500 )
+	Else
+		$INXWFAIL += 1
+		AUTOLOG ( "Story: mo doan cot truyen khong duoc (lan " & $INXWFAIL & ")" )
+	EndIf
+	Return True
 EndFunc
 ; hang dang mo: chua clear va con luot thu -> tra ve T, nguoc lai 0
 Func NX_OPENOK ( )
@@ -20921,10 +21052,14 @@ Func NX_CHAPTER ( $bDone )
 		Sleep ( 1500 )
 		If SX_ISSTAGE ( ) Then Return True
 	EndIf
-	Local $y = 0 , $sSig = "" , $sNew , $iSame = 0
+	Local $y = 0 , $sSig = "" , $sNew , $iSame = 0 , $iS = 0
+	If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
+	If $iS > 0 Then Return NX_WATCH ( $iS )
 	If NX_PICK ( ) = 0 Then NX_VTOP ( )
 	For $p = 1 To 90
 		If Not $BRUN Or NX_GONE ( ) Then Return True
+		If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
+		If $iS > 0 Then Return NX_WATCH ( $iS )
 		$y = NX_PICK ( )
 		If $y > 0 Then ExitLoop
 		$sNew = NX_VBAR ( ) & "|" & EVN_SIG ( )
@@ -20974,13 +21109,19 @@ Func NX_CHAPTER ( $bDone )
 	Return True
 EndFunc
 Func AUTOSTORY ( )
+	If EN_HOLD ( ) Then Return      ; 24/12: het the luc -> quang cao / cho hoi (truoc day ket o bang Recover Energy)
+	If NX_SCENE ( ) > 0 Then      ; dang phat cot truyen (bam Bat dau giua chung, hoac man co cot truyen truoc / sau tran)
+		AUTOLOG ( "Story: dang phat cot truyen -> Skip" )
+		NX_SKIPSCENE ( )
+		Return
+	EndIf
 	GOTOHOME ( )
 	If Not NX_STORY ( ) Then
 		FOLDERSOLO2024 ( )
-	ElseIf NX_TITLE ( ) > 0 And SX_ISSTAGE ( ) Then
+	ElseIf ISHOMESCREEN ( ) Or ( NX_TITLE ( ) > 0 And SX_ISSTAGE ( ) ) Then
 		Return      ; hang dang mo la man da het luot / chua vao duoc -> vong sau NX_CHAPTER xu ly, KHONG de SOLONEW bam Play Match
 	EndIf
-	If Not $BRUN Then Return
+	If Not $BRUN Or EVN_ISRECOVER ( ) Then Return
 	SOLONEW ( )
 	PREPAREMATCH ( )
 	SELLALL ( )
@@ -21095,6 +21236,7 @@ Func AUTOEVOL ( )
 		DAILY_FINISH ( )
 		Return
 	EndIf
+	If EN_HOLD ( ) Then Return
 	GOTOHOME ( )
 	If CHECKCOLOR ( 419 , 45 , 16737135 ) Or CHECKCOLOR ( 419 , 45 , 16737136 ) Then
 		AUTOLEAGUECON ( )
@@ -22507,6 +22649,17 @@ Func GIFT_DISMISS ( $sWhat )
 	Next
 EndFunc
 ; goi khi het luot (da cay xong): ve man hinh chinh roi nhan qua
+; cham do cua Presents (man chinh). 24/12: 1 diem (47,185) roi trung net trang cua so "8" -> bo sot qua. Dem 7 diem trong huy hieu, >= 3 diem do
+Func PRE_BADGE ( )
+	Local $aP [ 7 ] [ 2 ] = [ [ 43 , 181 ] , [ 43 , 184 ] , [ 43 , 187 ] , [ 47 , 185 ] , [ 46 , 190 ] , [ 49 , 190 ] , [ 52 , 187 ] ] , $n = 0
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $c
+	For $i = 0 To 6
+		$c = EVN_PX ( $hDC , $aP [ $i ] [ 0 ] , $aP [ $i ] [ 1 ] )
+		If BitAND ( BitShift ( $c , 16 ) , 255 ) > 200 And BitAND ( BitShift ( $c , 8 ) , 255 ) < 80 And BitAND ( $c , 255 ) < 90 Then $n += 1
+	Next
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $n >= 3
+EndFunc
 Func CLAIMGIFTS ( )
 	If Not $BRUN Then Return
 	If Not ISHOMESCREEN ( ) Then AM_GOHOME ( 60000 )
@@ -22548,7 +22701,7 @@ Func CLAIMGIFTS ( )
 	EndIf
 	If Not $BRUN Or Not ISHOMESCREEN ( ) Then Return
 	; ---- Presents ----
-	If CHECKCOLORT ( 47 , 185 , 0xF00815 , 40 ) And ( $HGIFTPRE = 0 Or TimerDiff ( $HGIFTPRE ) > 600000 ) Then
+	If PRE_BADGE ( ) And ( $HGIFTPRE = 0 Or TimerDiff ( $HGIFTPRE ) > 600000 ) Then
 		$HGIFTPRE = TimerInit ( )
 		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Nhận quà Presents" , 0 , 0 )
 		AUTOLOG ( "Nhan qua Presents" )
@@ -23072,6 +23225,7 @@ Func SX_PLAYROUND ( )
 	Local $hT = TimerInit ( ) , $sSig = "" , $hStatic = TimerInit ( ) , $bAd = False , $hAdBack = TimerInit ( ) , $bAdRestart = False
 	While TimerDiff ( $hT ) < 600000      ; toi da 10 phut / tran (tran dai + loi ket noi)
 		If Not $BRUN Then Return 0
+		If EN_RECOVER ( ) = 2 Then Return 0      ; het the luc va het luot quang cao
 		DIALOGHANDLING ( )
 		; sau quang cao game co the quay ve thang man hinh chinh -> xong luot nay
 		If $bAd And ISHOMESCREEN ( ) Then
@@ -23353,6 +23507,70 @@ EndFunc
 ; bang "Recover Energy" (Cancel / Restore / Watch an ad)
 Func EVN_ISRECOVER ( )
 	Return CHECKCOLORT ( 400 , 68 , 0x3063C5 , 20 ) And CHECKCOLORT ( 400 , 382 , 0xFFFFFF , 10 ) And CHECKCOLORT ( 250 , 382 , 0x997680 , 30 )
+EndFunc
+; 24/12: Daily het the luc -> xem quang cao hoi the luc NGAY (truoc day bang nay khong ai xu ly -> "Chong treo" lap mai).
+; KHONG bam Restore (ton Dreamball). Tra ve 0 = khong co bang, 1 = da xem quang cao, 2 = het luot quang cao (da Cancel)
+Func EN_RECOVER ( )
+	If Not EVN_ISRECOVER ( ) Then Return 0
+	Sleep ( 1000 )
+	If Not EVN_ISRECOVER ( ) Then Return 0
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "EnergyAd" & $STEXT , $sToday = GAMEDAY ( ) , $n = 0
+	If IniRead ( $sIni , $sSec , "Date" , "" ) = $sToday Then $n = Number ( IniRead ( $sIni , $sSec , "Tries" , 0 ) )
+	; nut Watch an ad: vang = con luot, toi = het luot. Quang cao co the tai cham -> cho toi 6s
+	Local $bAd = False
+	If $BADS = 1 And $n < 2 Then
+		For $k = 1 To 4
+			$bAd = DB_ISYELLOWPT ( 504 , 381 ) Or DB_ISYELLOWPT ( 595 , 377 )
+			If $bAd Or Not $BRUN Then ExitLoop
+			Sleep ( 2000 )
+		Next
+	EndIf
+	If Not $BRUN Or Not EVN_ISRECOVER ( ) Then Return 0
+	If Not $bAd Then
+		AUTOLOG ( "Het the luc: khong con quang cao hoi the luc -> Cancel" )
+		SENDCLICK ( 250 + $APOS [ 0 ] , 382 + $APOS [ 1 ] , $APOS )
+		Sleep ( 2000 )
+		Return 2
+	EndIf
+	IniWrite ( $sIni , $sSec , "Date" , $sToday )
+	IniWrite ( $sIni , $sSec , "Tries" , $n + 1 )
+	AUTOLOG ( "Het the luc -> xem quang cao hoi the luc (lan " & ( $n + 1 ) & ")" )
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Hết thể lực: xem quảng cáo hồi thể lực" , 0 , 0 )
+	SENDCLICK ( 595 + $APOS [ 0 ] , 377 + $APOS [ 1 ] , $APOS )
+	If Not AD_STOPCOMMON ( ) Then Return 1
+	Local $hT = TimerInit ( )
+	While TimerDiff ( $hT ) < 60000
+		If Not $BRUN Then Return 1
+		If EVN_ENERGYOK ( ) Then
+			AUTOLOG ( "Quang cao hoi the luc: xong" )
+			Sleep ( 1500 )
+			Return 1
+		EndIf
+		If HOMEBTN ( ) Or ISHOMESCREEN ( ) Then Return 1
+		; "Ad Bonus / Rewards Earned - Tap Screen" roi thanh diem hong: cham le phai cho qua (khong cham khi quang cao con mo)
+		If Not ISLOADING ( ) And Not ADB_ISADOPEN ( ) Then SENDCLICK ( 770 + $APOS [ 0 ] , 250 + $APOS [ 1 ] , $APOS )
+		Sleep ( 1500 )
+	WEnd
+	If EVN_ISRECOVER ( ) Then Return 1
+	If Not AD_BACKOUT ( ) And Not HOMEBTN ( ) And Not AM_GOHOME ( 60000 ) Then GAMEERRRESTART ( "Quảng cáo kẹt" )
+	Return 1
+EndFunc
+; goi dau moi vong Daily / Story. Het the luc: xem quang cao ngay; het luot quang cao -> ve man chinh cho 10 phut roi da tiep.
+; Tra ve True = dang cho the luc (khong lam gi them vong nay)
+Func EN_HOLD ( )
+	If EN_RECOVER ( ) = 2 Then
+		$HENWAIT = TimerInit ( )
+		AUTOLOG ( "Cho the luc hoi, 10 phut nua da tiep" )
+		AM_GOHOME ( 60000 )
+	EndIf
+	If $HENWAIT = 0 Then Return False
+	If TimerDiff ( $HENWAIT ) < 600000 Then
+		_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Hết thể lực: chờ hồi (10 phút thử lại)" , 0 , 0 )
+		Sleep ( 1000 )
+		Return True
+	EndIf
+	$HENWAIT = 0
+	Return False
 EndFunc
 ; user chon: che do Event thieu bong -> Restore bang 1 Dreamball. Toi da 10 lan/ngay ([EventNew<may>] Restore).
 ; Tat: [Config] EventDreamball=0 trong custom_clicks.ini
