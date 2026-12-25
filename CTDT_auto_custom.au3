@@ -20682,8 +20682,50 @@ Func NX_SCROLL ( $iX , $iMax )
 	Next
 	Return $bMoved
 EndFunc
+; 25/12: bam thanh cuon nhay ~4,3 the -> chuong nam giua 2 trang (vd World Youth Part 3) khong bao gio duoc thay.
+; Keo tay tren the: moi lan ~380px (< 2 the, buoc the 215px) nen khong sot. Tra ve True neu danh sach co di chuyen
+Func NX_HDRAG ( $k )
+	Local $h0 = NX_HANDLE ( ) , $h1 , $h2
+	Local $x = 620 - 50 * $k      ; lan dau dung yen thi doi diem bat dau (co the roi vao khe giua 2 the)
+	MEMU_ADB ( "shell input swipe " & $x & " 180 " & ( $x - 350 ) & " 180 1000" )
+	Sleep ( 1000 )
+	$h1 = NX_HANDLE ( )
+	For $i = 1 To 8      ; doi het quan tinh
+		Sleep ( 300 )
+		$h2 = NX_HANDLE ( )
+		If $h2 = $h1 Then ExitLoop
+		$h1 = $h2
+	Next
+	Return Abs ( $h2 - $h0 ) > 3
+EndFunc
+; nut cuon da cham mep phai thanh cuon = cuoi danh sach
+Func NX_ATEND ( )
+	Local $hDC = _WINAPI_GETWINDOWDC ( $HWND ) , $b = NX_BARWHITE ( $hDC , 788 )
+	_WINAPI_RELEASEDC ( $HWND , $hDC )
+	Return $b
+EndFunc
+; khoa chuong = so thu tu that cua the (keo tay dung o vi tri le nen khong dung vi tri tren man duoc)
 Func NX_SKIPKEY ( $iTitle , $L )
-	Return "|" & $iTitle & ":" & Int ( NX_HANDLE ( ) / 15 ) & ":" & Int ( $L / 30 ) & "|"
+	Local $h = NX_HANDLE ( ) , $w = 0 , $iOff = 0
+	If $h >= 0 Then
+		Local $hDC = _WINAPI_GETWINDOWDC ( $HWND )
+		While $h > 5 And NX_BARWHITE ( $hDC , $h - 1 )
+			$h -= 1
+		WEnd
+		For $x = 799 To $h Step - 1      ; do tu phai sang: giua nut cuon co vach xam, do tu trai se bi ngat doi
+			If NX_BARWHITE ( $hDC , $x ) Then
+				$w = $x - $h + 1
+				ExitLoop
+			EndIf
+		Next
+		_WINAPI_RELEASEDC ( $HWND , $hDC )
+		If $w >= 30 Then $iOff = ( $h - 5 ) * 800 / $w
+	EndIf
+	Return "|" & $iTitle & ":" & Round ( ( $iOff + $L - 22 ) / 215 ) & "|"
+EndFunc
+Func NX_BARWHITE ( $hDC , $x )
+	Local $c = EVN_PX ( $hDC , $x , 381 )
+	Return BitAND ( BitShift ( $c , 16 ) , 255 ) > 225 And BitAND ( BitShift ( $c , 8 ) , 255 ) > 225 And BitAND ( $c , 255 ) > 225
 EndFunc
 ; tra ve True neu dang o danh sach chuong hoac trong chuong (da xu ly xong luot nay)
 Func NX_STORY ( )
@@ -20727,14 +20769,21 @@ Func NX_LIST ( $iT )
 			If $iX < 20 Then $iX = $a [ $i ] [ 0 ] + 160
 			If $iX > 780 Then $iX = 780
 			$SNXLAST = $sKey
-			AUTOLOG ( "Story: vao chuong chua xong (trang " & $p & ", x=" & $iX & ")" )
+			AUTOLOG ( "Story: vao chuong chua xong (" & $sKey & " trang " & $p & ", x=" & $iX & ")" )
 			SENDCLICK ( $iX + $APOS [ 0 ] , 210 + $APOS [ 1 ] , $APOS )
 			Sleep ( 3000 )
 			Return True
 		Next
-		If Not NX_SCROLL ( 792 , 1 ) Then
-			Sleep ( 1000 )
-			If Not NX_SCROLL ( 792 , 1 ) Then ExitLoop      ; 2 lan lien khong nhuc nhich = cuoi danh sach
+		If NX_ATEND ( ) Then ExitLoop
+		Local $bMv = False
+		For $k = 0 To 3
+			If Not $BRUN Or NX_TITLE ( ) <> $iT Then Return True
+			$bMv = NX_HDRAG ( $k )
+			If $bMv Then ExitLoop
+		Next
+		If Not $bMv Then      ; 4 lan khong nhuc nhich ma chua toi cuoi: adb hong -> tam dung thanh cuon
+			If NX_HANDLE ( ) < 0 Or Not NX_SCROLL ( 792 , 1 ) Then ExitLoop
+			AUTOLOG ( "Story: keo danh sach chuong khong duoc -> bam thanh cuon" )
 		EndIf
 	Next
 	If Not $BRUN Or NX_TITLE ( ) <> $iT Then Return True
