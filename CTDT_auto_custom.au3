@@ -4,8 +4,8 @@
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #pragma compile(Icon, CtdtAuto.ico)
-#pragma compile(FileVersion, 2026.12.25.2)
-#pragma compile(ProductVersion, 2026.12.25.2)
+#pragma compile(FileVersion, 2026.12.25.3)
+#pragma compile(ProductVersion, 2026.12.25.3)
 #EndRegion
 Global Const $BS_GROUPBOX = 7
 Global Const $BS_BOTTOM = 2048
@@ -18627,7 +18627,7 @@ Global Const $UI_BG = 0xFFFFFF, $UI_INK = 0x192D3A, $UI_MUTED = 0x4C6470
 Global Const $UI_NAVY = 0x173341, $UI_TEAL = 0x006C62, $UI_RAIL = 0xF1F6F6
 Global Const $UI_LINE = 0xD6E2E4, $UI_BUTTON_BG = 0xE8F0F1
 Global Const $UI_MAIN_W = 650, $UI_MAIN_H = 348, $UI_COMPACT_W = 650, $UI_COMPACT_H = 64
-Global Const $UPDATE_VERSION = "2026.12.25.2"
+Global Const $UPDATE_VERSION = "2026.12.25.3"
 Global Const $GITHUB_VERSION_URL = "https://raw.githubusercontent.com/taivadlc25/CtdtAuto/main/version.json"
 Global Const $GITHUB_REPO_URL = "https://github.com/taivadlc25/CtdtAuto"
 Global $updateAskForm = 0, $updateAskVer = "", $updateAskUrl = "", $updateAskSkip = 0, $updateDeclined = ""
