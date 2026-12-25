@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.24.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.24.1/CtdtAuto.exe",
-    "changelog":  "Daily và Story: hết thể lực thì tự xem quảng cáo hồi thể lực, không dùng Restore; Story Mode và Next Dream: tự mở và Skip đoạn cốt truyện NEW (trước đây bị kẹt kéo lên kéo xuống); vào đúng mục Main Story / Next Dream; sửa lỗi bỏ sót quà Presents.",
+    "version":  "2026.12.25.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.25.1/CtdtAuto.exe",
+    "changelog":  "Story Mode và Next Dream: sửa lỗi bỏ sót chương mới (NEW) khi tìm chương chưa xong, trước đây auto lướt qua rồi đứng ở cuối danh sách.",
     "required":  false
 }
