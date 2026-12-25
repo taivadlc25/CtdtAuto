@@ -21107,6 +21107,30 @@ Func NX_VTOP ( )
 		$b0 = $b1
 	Next
 EndFunc
+; dang o DAU danh sach: tim man chua clear, nhung phai doi cac hang hien xong da (toi da 10s).
+; 25/12 (VN1): vua da xong ve, hang chua ve xong -> doc ra "khong co" -> keo xuong luon, man NEW tren cung bi bo lai
+Func NX_PICKTOP ( )
+	Local $hT = TimerInit ( ) , $aA , $sNew , $sOld = "" , $iOk = 0 , $y
+	While $BRUN And TimerDiff ( $hT ) < 10000
+		If SX_ISSTAGE ( ) Then Return 0
+		$y = NX_PICK ( )
+		If $y > 0 Then Return $y
+		$aA = EVN_SCAN ( True )
+		$sNew = NX_VBAR ( )
+		For $i = 0 To $aA [ 0 ]
+			$sNew &= "|" & $aA [ $i ]
+		Next
+		If $aA [ 0 ] >= 1 And NX_TITLE ( ) > 0 And $sNew = $sOld Then
+			$iOk += 1
+			If $iOk >= 3 Then Return 0      ; danh sach da dung yen 3 nhip ma van khong co man nao
+		Else
+			$iOk = 0
+		EndIf
+		$sOld = $sNew
+		Sleep ( 600 )
+	WEnd
+	Return 0
+EndFunc
 Func NX_CHAPTER ( $bDone )
 	If $bDone Then
 		AUTOLOG ( "Story: chuong nay da du -> Back" )
@@ -21126,23 +21150,37 @@ Func NX_CHAPTER ( $bDone )
 	Local $y = 0 , $sSig = "" , $sNew , $iSame = 0 , $iS = 0
 	If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
 	If $iS > 0 Then Return NX_WATCH ( $iS )
-	If NX_PICK ( ) = 0 Then NX_VTOP ( )
-	For $p = 1 To 90
-		If Not $BRUN Or NX_GONE ( ) Then Return True
-		If SX_ISSTAGE ( ) Then Return True      ; khung man vua mo ra (game mo cham) -> vong sau xu ly, keo luc nay chi keo ben trong khung
-		If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
-		If $iS > 0 Then Return NX_WATCH ( $iS )
-		$y = NX_PICK ( )
+	For $iPass = 1 To 2      ; khong thay man nao thi quet lai 1 lan nua roi moi bo qua chuong
+		If $iPass = 2 Then AUTOLOG ( "Story: quet het chuong khong thay man chua clear -> quet lai lan 2" )
+		$sSig = ""
+		$iSame = 0
+		If $iPass = 1 Then $y = NX_PICKTOP ( )
 		If $y > 0 Then ExitLoop
-		$sNew = NX_VBAR ( ) & "|" & EVN_SIG ( )
-		If $sNew = $sSig Then
-			$iSame += 1
-			If $iSame >= 4 Then ExitLoop      ; da thu du 3 diem keo ma van dung yen = het danh sach
-		Else
-			$iSame = 0
-		EndIf
-		$sSig = $sNew
-		NX_VDRAG ( True , $iSame )
+		NX_VTOP ( )
+		For $p = 1 To 90
+			If Not $BRUN Or NX_GONE ( ) Then Return True
+			If SX_ISSTAGE ( ) Then Return True      ; khung man vua mo ra (game mo cham) -> vong sau xu ly, keo luc nay chi keo ben trong khung
+			If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
+			If $iS > 0 Then Return NX_WATCH ( $iS )
+			If $p = 1 Then
+				$y = NX_PICKTOP ( )
+				If $y = 0 And $INXWFAIL < 3 Then $iS = NX_STORYROW ( )      ; hang cot truyen hien muon
+				If $iS > 0 Then Return NX_WATCH ( $iS )
+			Else
+				$y = NX_PICK ( )
+			EndIf
+			If $y > 0 Then ExitLoop
+			$sNew = NX_VBAR ( ) & "|" & EVN_SIG ( )
+			If $sNew = $sSig Then
+				$iSame += 1
+				If $iSame >= 4 Then ExitLoop      ; da thu du 3 diem keo ma van dung yen = het danh sach
+			Else
+				$iSame = 0
+			EndIf
+			$sSig = $sNew
+			NX_VDRAG ( True , $iSame )
+		Next
+		If $y > 0 Or Not $BRUN Or NX_TITLE ( ) = 0 Then ExitLoop
 	Next
 	If $y = 0 And $BRUN And NX_TITLE ( ) > 0 Then
 		; hang cuoi cung bi nut "Story History" che dau tich -> mo ra xem
@@ -24850,6 +24888,7 @@ Func EVOLSOLO ( )
 	EndSwitch
 EndFunc
 Func SOLONEW ( )
+	If $IMODE = 5 And NX_TITLE ( ) > 0 Then Return      ; 25/12 Story: dang o danh sach man -> de NX_STORY chon, khong bam mo (vao tran khong qua dem thua)
 	If CHECKCOLOR ( 17 , 40 , 13749335 ) And CHECKCOLOR ( 22 , 63 , 15564717 ) Then
 		If $TEMPOPT1 = 0 Then
 			If GUICtrlRead ( $CAYEVEN3 ) = $GUI_CHECKED Then
@@ -25017,6 +25056,7 @@ Func MATCH_ENSURE_FAST ( )
 	Return False
 EndFunc
 Func PREPAREMATCH ( )
+	If $IMODE = 5 And NX_TITLE ( ) > 0 Then Return      ; 25/12 Story: dang o danh sach man -> de NX_STORY chon, khong bam mo (vao tran khong qua dem thua)
 	If $BADS = 1 And $IMODE <> 9 Then      ; 18/11: che do Daily xem quang cao o buoc 3 + quet cuoi, khong xem xen luc da tran
 		VIEWAD ( )
 	EndIf
