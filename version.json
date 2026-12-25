@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.25.1",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.25.1/CtdtAuto.exe",
-    "changelog":  "Story Mode và Next Dream: sửa lỗi bỏ sót chương mới (NEW) khi tìm chương chưa xong, trước đây auto lướt qua rồi đứng ở cuối danh sách.",
+    "version":  "2026.12.25.2",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.25.2/CtdtAuto.exe",
+    "changelog":  "Story Mode và Next Dream: sửa lỗi kẹt ở màn đang mở (kéo mãi mà không bấm Play Match); chỉ tính thua khi đá xong mà chưa qua màn, không còn bỏ qua nhầm màn mới.",
     "required":  false
 }
