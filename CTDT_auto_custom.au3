@@ -18934,6 +18934,7 @@ Global $FMFPC = "" , $FMFPO = "" , $FMLOADED = "" , $IFMRUN = 0 , $IFMMISS = 0
 Global $HFMHOME = 0 , $HFMPLAY = 0 , $SFMSIG = "" , $HFMSTATIC = 0 , $IFMROUTE = 0
 ; Dream Pot (che do 11): so lan Perform Transfer lan chay nay, dang cho bang xac nhan sau khi bam nut (moc + nut nao), x10 khong con dung duoc
 Global $INXWFAIL = 0 , $INXBAD = 0      ; so lan lien tiep xem cot truyen khong xong / quet danh sach chuong khong doc duoc
+Global $SNXPEND = "" , $HNXPEND = 0      ; Story: man vua vao da (chua biet thang / thua) + luc vao
 Global $SNXSKIP = "" , $SNXLAST = ""      ; Story/NextDream: chuong bo qua trong lan chay nay, chuong vua vao
 Global $HENWAIT = 0
 Global $IDPRUN = 0 , $HDPPEND = 0 , $SDPPEND = "" , $BDPNO10 = False , $HDPHOME = 0
@@ -19296,6 +19297,7 @@ Func BSTARTCLICK ( $bSilent = False )
 	$IFMROUTE = 0
 	$IDPRUN = 0
 	$SNXSKIP = ""
+	$SNXPEND = ""
 	$SNXLAST = ""
 	$INXWFAIL = 0
 	$INXBAD = 0
@@ -20840,9 +20842,9 @@ Func NX_MAXTRY ( )
 	If $n <= 0 Then Return 1000000
 	Return $n
 EndFunc
-; so lan da da man nay hom nay ([StoryTry<may>] Fn = "ngay|so lan|dau van tay")
+; so lan da da man nay hom nay ([StoryLoss<may>] Fn = "ngay|so lan|dau van tay")
 Func NX_TRIES ( $sFp , $bAdd = False )
-	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "StoryTry" & $STEXT , $sToday = GAMEDAY ( )
+	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "StoryLoss" & $STEXT , $sToday = GAMEDAY ( )
 	Local $sFree = "" , $k = 1 , $v , $a
 	While 1
 		$v = IniRead ( $sIni , $sSec , "F" & $k , "" )
@@ -20859,6 +20861,17 @@ Func NX_TRIES ( $sFp , $bAdd = False )
 	If $sFree = "" Then $sFree = "F" & $k
 	If $bAdd Then IniWrite ( $sIni , $sSec , $sFree , $sToday & "|1|" & $sFp )
 	Return 0
+EndFunc
+; man (dang hien chua clear) con luot thu khong? 25/12: chi tinh 1 lan THUA khi vua da xong ma man do van chua clear
+; (truoc day cu vao man chon ban la tinh -> thang / chua da cung bi dem, man moi bi bo qua oan)
+Func NX_LEFT ( $sFp )
+	If $SNXPEND <> "" And EVN_FPSAME ( $SNXPEND , $sFp ) Then
+		$SNXPEND = ""
+		If TimerDiff ( $HNXPEND ) > 60000 Then      ; < 60s = chua da (thieu the luc, bi thoat ra...)
+			AUTOLOG ( "Story: da xong ma man van chua clear -> tinh 1 lan thua (lan " & ( NX_TRIES ( $sFp , True ) + 1 ) & ")" )
+		EndIf
+	EndIf
+	Return NX_TRIES ( $sFp ) < NX_MAXTRY ( )
 EndFunc
 ; hang chua clear dau tien con luot thu tren man (0 = khong co)
 ; vua cuon xong game ve so luc chien + dau tich cham -> phai doc 2 lan giong nhau va co so moi tin (23/12: hang trong bi tuong la man moi)
@@ -20879,7 +20892,7 @@ Func NX_PICK ( )
 		For $i = 1 To $aY [ 0 ]
 			If Number ( $aY [ $i ] ) <= $iCut Then ContinueLoop
 			$sFp = NX_FP ( Number ( $aY [ $i ] ) )
-			If NX_TRIES ( $sFp ) < NX_MAXTRY ( ) Then
+			If NX_LEFT ( $sFp ) Then
 				$y = Number ( $aY [ $i ] )
 				ExitLoop
 			EndIf
@@ -21006,21 +21019,29 @@ Func NX_WATCH ( $y )
 EndFunc
 ; hang dang mo: chua clear va con luot thu -> tra ve T, nguoc lai 0
 Func NX_OPENOK ( )
-	Local $T = EVN_OPENROW ( )
-	If $T <= 0 Then Return 0
-	If NX_TRIES ( NX_FP ( $T ) ) >= NX_MAXTRY ( ) Then Return 0
-	Return $T
+	; vua mo / vua da xong ve: hang ve cham nen doc truot 1 nhip -> phai truot lien 4 lan moi tin
+	Local $T
+	For $i = 1 To 4
+		If $i > 1 Then Sleep ( 600 )
+		$T = EVN_OPENROW ( )
+		If $T > 0 Then
+			If NX_LEFT ( NX_FP ( $T ) ) Then Return $T
+			Return 0
+		EndIf
+	Next
+	Return 0
 EndFunc
 Func NX_PLAY ( $T )
 	Local $sFp = NX_FP ( $T )
 	AUTOLOG ( "Story: man chua clear -> Play Match (lan thu " & ( NX_TRIES ( $sFp ) + 1 ) & " hom nay)" )
 	SENDCLICK ( 642 + $APOS [ 0 ] , 378 + $APOS [ 1 ] , $APOS )      ; phan con lai (Solo / Friend / Kick-Off) do SOLONEW + PREPAREMATCH lam
-	; chi tinh 1 lan thu khi da vao man chon ban / chon doi (thieu nang luong thi khong tinh)
+	; da vao man chon ban / chon doi -> nho man nay, luc ve ma van chua clear thi NX_LEFT tinh 1 lan thua
 	Local $hT = TimerInit ( )
 	While TimerDiff ( $hT ) < 15000
 		If Not $BRUN Then Return True
 		If SX_ISFRIEND ( ) Or SX_ISTEAM ( ) Then
-			NX_TRIES ( $sFp , True )
+			$SNXPEND = $sFp
+			$HNXPEND = TimerInit ( )
 			ExitLoop
 		EndIf
 		If EVN_ISRECOVER ( ) Then ExitLoop
@@ -21074,7 +21095,7 @@ Func NX_VTOP ( )
 	Local $b0 = NX_VBAR ( ) , $b1 , $iSame = 0
 	For $k = 1 To 60
 		If Not $BRUN Or $b0 <= 73 Then Return
-		If NX_GONE ( ) Then Return
+		If NX_GONE ( ) Or SX_ISSTAGE ( ) Then Return
 		NX_VDRAG ( False , $iSame )
 		$b1 = NX_VBAR ( )
 		If $b1 = $b0 Then
@@ -21096,7 +21117,8 @@ Func NX_CHAPTER ( $bDone )
 	If SX_ISSTAGE ( ) Then
 		$T = NX_OPENOK ( )
 		If $T > 0 Then Return NX_PLAY ( $T )
-		If EVN_OPENROW ( ) > 0 Then AUTOLOG ( "Story: man nay da " & NX_MAXTRY ( ) & " lan hom nay chua thang -> bo qua" )
+		$T = EVN_OPENROW ( )
+		If $T > 0 And Not NX_LEFT ( NX_FP ( $T ) ) Then AUTOLOG ( "Story: man nay da " & NX_MAXTRY ( ) & " lan hom nay chua thang -> bo qua" )
 		SENDCLICK ( 520 + $APOS [ 0 ] , 100 + $APOS [ 1 ] , $APOS )      ; hang dang mo da clear / het luot thu -> dong lai
 		Sleep ( 1500 )
 		If SX_ISSTAGE ( ) Then Return True
@@ -21107,6 +21129,7 @@ Func NX_CHAPTER ( $bDone )
 	If NX_PICK ( ) = 0 Then NX_VTOP ( )
 	For $p = 1 To 90
 		If Not $BRUN Or NX_GONE ( ) Then Return True
+		If SX_ISSTAGE ( ) Then Return True      ; khung man vua mo ra (game mo cham) -> vong sau xu ly, keo luc nay chi keo ben trong khung
 		If $INXWFAIL < 3 Then $iS = NX_STORYROW ( )
 		If $iS > 0 Then Return NX_WATCH ( $iS )
 		$y = NX_PICK ( )
@@ -21150,7 +21173,9 @@ Func NX_CHAPTER ( $bDone )
 	$T = NX_OPENOK ( )
 	If $T > 0 Then Return NX_PLAY ( $T )
 	; mo ra moi biet da clear / da het luot (luc dong lech 1px nen dau van tay khong khop) -> danh dau ca hang dong, khong mo lai mai
-	If EVN_OPENROW ( ) >= 0 And EVN_FPSAME ( $sFpC , $sFpC ) Then
+	; 25/12: chi khi chac chan (hang co tick xanh, hoac dung la da het luot) - truoc day doc truot 1 nhip cung danh dau -> man moi bi bo qua ca ngay
+	$T = EVN_OPENROW ( )
+	If ( $T = 0 Or ( $T > 0 And Not NX_LEFT ( NX_FP ( $T ) ) ) ) And EVN_FPSAME ( $sFpC , $sFpC ) Then
 		For $i = 1 To NX_MAXTRY ( )
 			If NX_TRIES ( $sFpC , True ) + 1 >= NX_MAXTRY ( ) Then ExitLoop
 		Next
@@ -23139,7 +23164,8 @@ EndFunc
 ; ===================== Story x2: da Main Story map 1 man dau, xem quang cao "2x Rewards" (3 lan/ngay) =====================
 Func SX_ISSTAGE ( )       ; man chi tiet stage: nut Play Match cam
 	; 17/11 Special Scenario (LA): chu "Play Match" de len 595,395 -> them diem cam 620,400 (0xE88D21)
-	Return ( CHECKCOLORT ( 595 , 395 , 0xEE9829 , 25 ) Or CHECKCOLORT ( 620 , 400 , 0xE88D21 , 25 ) ) And CHECKCOLORT ( 690 , 395 , 0xEE9829 , 25 ) And CHECKCOLORT ( 360 , 186 , 0x1B597A , 25 )
+	Return ( CHECKCOLORT ( 595 , 395 , 0xEE9829 , 25 ) Or CHECKCOLORT ( 620 , 400 , 0xE88D21 , 25 ) ) And CHECKCOLORT ( 690 , 395 , 0xEE9829 , 25 ) And ( CHECKCOLORT ( 360 , 186 , 0x1B597A , 25 ) _
+		Or ( CHECKCOLORT ( 330 , 345 , 0xF5C758 , 15 ) And CHECKCOLORT ( 700 , 345 , 0xF5CA62 , 15 ) And NX_TITLE ( ) > 0 ) )      ; 25/12 Story: khung bi keo xuong -> thanh REGULATION troi mat, dung vach vang tren nut Play Match
 EndFunc
 Func SX_ISFRIEND ( )      ; Select Friend
 	Return CHECKCOLORT ( 120 , 92 , 0x4581F0 , 20 ) And CHECKCOLORT ( 470 , 92 , 0x193A77 , 20 ) And CHECKCOLORT ( 640 , 140 , 0xF4E856 , 25 )
