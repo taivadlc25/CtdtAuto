@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2026.12.25.3",
-    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.25.3/CtdtAuto.exe",
-    "changelog":  "Story Mode và Next Dream: sửa lỗi không thấy màn NEW sau khi đá xong (kéo tuột xuống cuối danh sách); chờ danh sách hiện xong mới tìm màn, không thấy thì quét lại lần 2.",
+    "version":  "2026.12.30.1",
+    "download_url":  "https://github.com/taivadlc25/CtdtAuto/releases/download/v2026.12.30.1/CtdtAuto.exe",
+    "changelog":  "Story Mode và Next Dream: hết thể lực thì tự dùng bóng thể lực để hồi (mặc định bật, bỏ tích Energy Ball để tắt); sửa lỗi Next Dream kẹt khi khung Play Match đang mở.",
     "required":  false
 }
