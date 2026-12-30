@@ -19491,6 +19491,7 @@ EndFunc
 Func STORYCLICK ( )
 	GUICtrlSetState ( $CAYEVEN1 , $GUI_CHECKED )
 	GUICtrlSetState ( $RSKIPTICKET , $GUI_UNCHECKED )
+	GUICtrlSetState ( $KHONGMUA , $GUI_CHECKED )      ; 30/12: Story mac dinh dung bong the luc de hoi (user van bo tich duoc)
 	RELOADMODE ( )
 EndFunc
 Func EVOLVECLICK ( )
@@ -20252,7 +20253,7 @@ Func GUIDE_SHOWTOPIC($iIdx)
 				"  • Thi đấu: Chọn Kịch bản sự kiện, Cách tham gia (Nhận bóng = chỉ đá màn NEW lấy bi; Chơi solo; Vào phòng / Tạo phòng Global hoặc Club), Số người chờ khi tạo phòng, và tích Next Dream / Hidden nếu cần." & @CRLF & _
 				"  • Huấn luyện cầu thủ & Bán thẻ: Tích chọn nâng SSR, EX, Tiến hóa +4, Nâng kỹ năng, Gỡ tim, và tự động bán thẻ N / R / SR khi đầy kho." & @CRLF & _
 				"  • Tài nguyên:" & @CRLF & _
-				"      - [Energy Ball]: Tự dùng bóng hồi thể lực khi hết năng lượng." & @CRLF & _
+				"      - [Energy Ball]: Tự dùng bóng hồi thể lực khi hết năng lượng (Story Mode mặc định bật)." & @CRLF & _
 				"      - [Vé Skip]: Ưu tiên dùng vé Skip để cày nhanh điểm sự kiện (nhớ canh dừng khi đủ điểm)." & @CRLF & _
 				"      - [Quảng cáo]: Tự xem quảng cáo nhận thưởng, hồi năng lượng và nhân đôi phần thưởng." & @CRLF & _
 				"  • Giám sát:" & @CRLF & _
@@ -20742,6 +20743,10 @@ Func NX_STORY ( )
 		Return True
 	EndIf
 	Local $a = NX_CARDS ( )
+	; 30/12: khung Play Match dang mo co nen trang rong gan bang 1 the -> bi dem thanh the thu 2, tuong la danh sach chuong roi bam mai.
+	; Co khung man hoac nut xanh "Achievement Reward" duoi the = dang o TRONG chuong
+	Local $bIn = SX_ISSTAGE ( ) Or ( CHECKCOLORT ( 80 , 380 , 0x2476FF , 20 ) And CHECKCOLORT ( 255 , 370 , 0x4475ED , 20 ) And CHECKCOLORT ( 255 , 385 , 0x4475ED , 20 ) )
+	If $bIn And $a [ 0 ] [ 0 ] >= 1 And $a [ 1 ] [ 0 ] >= 66 And $a [ 1 ] [ 0 ] <= 72 Then Return NX_CHAPTER ( $a [ 1 ] [ 1 ] = 1 )
 	If $a [ 0 ] [ 1 ] >= 2 Then Return NX_LIST ( $iT )
 	If $a [ 0 ] [ 0 ] >= 1 And $a [ 1 ] [ 0 ] >= 66 And $a [ 1 ] [ 0 ] <= 72 Then Return NX_CHAPTER ( $a [ 1 ] [ 1 ] = 1 )
 	If $a [ 0 ] [ 1 ] = 1 Then Return NX_LIST ( $iT )      ; acc moi: chi 1 chuong mo, con lai "Not Yet Available" (vien xam)
@@ -23617,16 +23622,39 @@ Func EVN_ENERGYOK ( )
 	EndIf
 	Return False
 EndFunc
+; bang Recover Energy dang hien icon BONG THE LUC (trang den) -> Restore ton 1 bong. Icon khac (Dreamball nhieu mau) -> khong bam.
+Func EN_USEBALL ( )
+	If Not ( CHECKCOLORT ( 231 , 123 , 0x222228 , 12 ) And CHECKCOLORT ( 232 , 140 , 0x363838 , 15 ) And CHECKCOLORT ( 225 , 130 , 0xDCD9D9 , 20 ) ) Then
+		AUTOLOG ( "Het the luc: khong thay icon bong the luc -> khong bam Restore" )
+		Return False
+	EndIf
+	_GUICTRLSTATUSBAR_SETTEXT ( $SSTATUS , "Hết thể lực: dùng bóng thể lực" , 0 , 0 )
+	SENDCLICK ( 400 + $APOS [ 0 ] , 382 + $APOS [ 1 ] , $APOS )      ; Restore
+	Local $hT = TimerInit ( )
+	While TimerDiff ( $hT ) < 15000
+		If Not $BRUN Then Return True
+		Sleep ( 800 )
+		If EVN_ENERGYOK ( ) Then
+			AUTOLOG ( "Het the luc -> da hoi bang 1 bong the luc" )
+			Sleep ( 1500 )
+			Return True
+		EndIf
+	WEnd
+	AUTOLOG ( "Het the luc: bam Restore nhung khong thay bao da hoi" )
+	Return Not EVN_ISRECOVER ( )
+EndFunc
 ; bang "Recover Energy" (Cancel / Restore / Watch an ad)
 Func EVN_ISRECOVER ( )
 	Return CHECKCOLORT ( 400 , 68 , 0x3063C5 , 20 ) And CHECKCOLORT ( 400 , 382 , 0xFFFFFF , 10 ) And CHECKCOLORT ( 250 , 382 , 0x997680 , 30 )
 EndFunc
 ; 24/12: Daily het the luc -> xem quang cao hoi the luc NGAY (truoc day bang nay khong ai xu ly -> "Chong treo" lap mai).
-; KHONG bam Restore (ton Dreamball). Tra ve 0 = khong co bang, 1 = da xem quang cao, 2 = het luot quang cao (da Cancel)
+; 30/12: rieng Story + tich Energy Ball -> dung bong the luc truoc (EN_USEBALL). Che do khac KHONG bam Restore.
+; Tra ve 0 = khong co bang, 1 = da hoi / da xem quang cao, 2 = het luot quang cao (da Cancel)
 Func EN_RECOVER ( )
 	If Not EVN_ISRECOVER ( ) Then Return 0
 	Sleep ( 1000 )
 	If Not EVN_ISRECOVER ( ) Then Return 0
+	If $IMODE = 5 And $MUAMODE = 1 And EN_USEBALL ( ) Then Return 1
 	Local $sIni = @ScriptDir & "\auto_done.ini" , $sSec = "EnergyAd" & $STEXT , $sToday = GAMEDAY ( ) , $n = 0
 	If IniRead ( $sIni , $sSec , "Date" , "" ) = $sToday Then $n = Number ( IniRead ( $sIni , $sSec , "Tries" , 0 ) )
 	; nut Watch an ad: vang = con luot, toi = het luot. Quang cao co the tai cham -> cho toi 6s
